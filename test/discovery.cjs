@@ -1,0 +1,35 @@
+const assert = require('node:assert/strict')
+const {scan,reconcile,active}=require('../public/discovery.js')
+const now=Date.now()
+const leaf=(value,src)=>({value,timestamp:new Date(now).toISOString(),$source:src})
+const bank={capacity:{stateOfCharge:leaf(.8)},current:leaf(10),voltage:leaf(13)}
+const base={batteries:{house:bank},chargers:{1:{enabled:leaf(true)}}}
+const full={...base,solar:{roof:{current:leaf(2),power:leaf(26)}},
+  czone:{Lamp:{current:leaf(0,'CZone-DC.6')},Heater:{current:leaf(8,'CZone-AC.1')},
+    monitoring:{Port_Alt_Current:{power:leaf(0),current:leaf(5)},House_Battery:{power:leaf(130)}}}}
+const state=new Map()
+const tick=(data,time=now)=>reconcile(state,scan(data),time)
+const selected=(rules={})=>active(state,rules,['batteries.house.current'])
+tick(base)
+assert.equal(selected().length,0)
+tick(full)
+assert.deepEqual(scan(full).banks,['batteries.house'])
+assert.deepEqual(selected().map(d=>d.path),['czone.Heater.current','czone.Lamp.current','czone.monitoring.Port_Alt_Current.current','solar.roof.power'])
+assert.deepEqual(selected().map(d=>d.role),['ac','load','alt','solar'])
+const excluded={'czone.Lamp':{role:'ignore'}}
+assert.equal(selected(excluded).length,3)
+tick(base);tick({});tick(base)
+assert.equal(selected().length,4)
+tick(base)
+assert.equal(selected().length,0)
+tick(full)
+assert.equal(selected(excluded).length,3)
+assert.equal(selected().length,4)
+tick(full,now+61000)
+assert.equal(selected().length,4)
+tick(full,now+362000)
+assert.equal(selected().length,0)
+tick(full)
+assert.equal(selected().length,4)
+assert.equal(scan({solar:{one:{power:leaf(0),current:leaf(0)}}}).devices.get('solar.one').path,'solar.one.power')
+console.log('discovery passed')

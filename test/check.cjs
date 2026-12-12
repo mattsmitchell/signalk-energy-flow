@@ -18,3 +18,4 @@ for (const page of ['index','demo']) {
   }
   console.log(page+' passed')
 }
+require('./discovery.cjs')
