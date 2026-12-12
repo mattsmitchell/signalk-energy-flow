@@ -1,0 +1,23 @@
+{
+  "name": "signalk-energy-flow",
+  "version": "0.8.0",
+  "description": "Read-only electrical flow display for Sugar Shack",
+  "keywords": [
+    "signalk-webapp"
+  ],
+  "private": true,
+  "files": [
+    "public",
+    "README.md"
+  ],
+  "signalk": {
+    "displayName": "Energy Flow"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/mattsmitchell/signalk-energy-flow.git"
+  },
+  "scripts": {
+    "test": "node test/check.cjs"
+  }
+}

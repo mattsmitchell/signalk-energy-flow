@@ -1,0 +1,240 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Sugar Shack · Energy Flow</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:1160px;background:#070e18;color:#f3f8ff;font:15px system-ui;padding:18px}header,nav,section{display:flex;align-items:center;gap:10px;flex-wrap:wrap}header{margin-bottom:16px}h1{font-size:21px;margin:0 auto 0 0}small,label{color:#9cb2c8}button,select,input{font:inherit;color:inherit;background:#112133;border:1px solid #294057;border-radius:9px;padding:9px;cursor:pointer}button:hover,select:hover{border-color:#6fdffd}button[aria-pressed=true]{background:#563326;border-color:coral}main,dialog{background:#0b1522;border:1px solid #233649;border-radius:18px;color:inherit}section{justify-content:space-around;padding:14px 0;border-bottom:1px solid #233649;text-align:center}strong{display:block;font-size:22px;font-variant-numeric:tabular-nums}svg{display:block;margin:auto;width:100%;max-height:79vh;background:radial-gradient(ellipse,#13243866,transparent 70%),radial-gradient(#26394b 0.65px,transparent 1px) center/22px 22px}nav{justify-content:center;border-top:1px solid #233649;padding:14px}p{text-align:center;color:#97adc4;font-size:13px}dialog{width:370px;max-width:95%}dialog::backdrop{background:#010811cb}dialog label{display:flex;justify-content:space-between;align-items:center;margin:10px 0}input{width:55%;color:white}input[type=checkbox]{width:auto}text{fill:white;text-anchor:middle;font-family:system-ui}g[role]{cursor:pointer;outline:none}g[role]:is(:hover,:focus-visible)>circle:first-of-type{stroke:white;stroke-width:3}g.node{animation:none}@keyframes appear{from{opacity:0}}@media(max-width:600px){body{padding:8px;font-size:13px}h1{font-size:17px}strong{font-size:17px}svg{max-height:none}nav{padding:9px;gap:6px}header{gap:6px}button,select{padding:7px}}
+#summary{font-size:13px;color:#aec6dc;padding:10px;text-align:center}#list{max-height:48vh;overflow:auto}#list label{margin:0;border-bottom:1px solid #294057;padding:9px 0}#list input{margin-right:10px}#detail{width:480px}#detail button{margin:4px}#detail p{text-align:left}#detail input[type=search]{width:100%}#detail h2{margin:6px}#detail b{color:#79dfdf}#detail span{margin-right:auto}#detail output{white-space:nowrap}#summary button{padding:5px 9px}#editor{width:420px}#editor select{max-width:56%}#array{display:grid;grid-template-columns:repeat(auto-fit,minmax(84px,1fr));gap:8px;max-height:55vh;overflow:auto;padding:4px}#array div{border:1px solid #564828;border-radius:9px;padding:9px;color:#aec6dc;font-size:12px}#array strong{font-size:15px;color:#ffcf66;margin:4px 0}#array meter{width:100%;accent-color:gold}#detail:has(#array){width:650px}#simulationNote{color:#a9bed4;margin:8px auto;max-width:760px} g[role]:is(:hover,:focus-visible)>rect{stroke:white}g.petal[role]:hover circle:first-of-type{stroke:white}#pager{display:flex;align-items:center;justify-content:center;gap:6px;margin-bottom:9px;color:white}#pager button:disabled{opacity:.35;cursor:default}#pager span{font-size:12px} </style>
+<header><a style="color:#74e8db" href="./">Live</a><svg style="width:34px;margin:0;background:none" viewBox="0 0 36 36"><path fill="#54dcdf" d="M18 1L3 23H18ZM21 7V23H32ZM2 26H34L28 32H8Z"/></svg><h1 id=boat></h1><small>● SIMULATION</small><button id=settings>Configure</button></header>
+<main><section><div><small>Generation</small><strong id=gen style="color:#ffd16c"></strong></div><div><small>House bank</small><strong id=net></strong></div><div><small>Consumption</small><strong id=load style="color:#80beff"></strong></div></section>
+<svg id=chart aria-label="Animated power flow"></svg>
+<div id=summary></div><nav><label for=scene>Scenario</label><select id=scene></select><button id=heater aria-pressed=false>Water heater</button><button id=extra aria-pressed=false>+ 900 W unseen</button><button id=randomize>Shuffle loads</button><button id=expand>Collapse all</button><button id=pause>Pause motion</button></nav><p id=simulationNote></p></main>
+<p>v0.6 · Tap Solar to toggle the controller ring. Tap Other to explore loads. Tap the same group again to return. Tap a circuit to pin it. Moving dots show power direction. Battery SOC is simulated and fixed.</p>
+<dialog id=detail></dialog><dialog id=editor><form id=form><h2>Demo configuration</h2><label>Vessel<input name=vessel required maxlength=26></label><label>Solar (0–128)<input type=number name=solar min=0 max=128 required></label><label>Alternators<input type=number name=alt min=0 max=2 required></label><label>Chargers<input type=number name=charger min=0 max=2 required></label><label>Bank voltage<select name=volts><option>12</option><option>24</option><option>48</option></select></label><label>Hide idle producers<input name=hide type=checkbox></label><label>Show consumers<select name=mode><option value=coverage>90% coverage</option><option value=top>Largest first</option><option value=percent>Top 10%</option><option value=threshold>At least 25 W</option><option value=tail>Exceeds smaller loads</option></select></label>
+<label>Individual bubbles<input name=limit type=number min=2 max=8 required></label>
+<label>Automatic load changes<input type=checkbox name=auto></label>
+<details><summary>Optional estimates</summary><p>For boats with switch-only data. Enter one wattage per active deck light. The demo has three switch-only lights. Leave at zero to keep them in the unmonitored balance.</p><label>Watts per light<input name=estimate min=0 max=15 type=number required></label></details><p>Counts control the simulated equipment. Settings are saved locally when browser storage is available.</p><button>Apply</button> <button type=button onclick="editor.close()">Cancel</button> <button type=button id=reset>Defaults</button></form></dialog>
+<script>
+const $=id=>document.getElementById(id),defaults={vessel:'Sugar Shack',solar:4,alt:2,charger:2,volts:12,hide:false,limit:6,mode:"coverage",auto:false,estimate:0};
+let cfg={...defaults};try{Object.assign(cfg,JSON.parse(localStorage.energyFlow02))}catch{}
+const presets={'Full sun':[1,0,0],'Cloud cover':[.18,0,0],'At anchor · night':[0,0,0],'Under sail':[.62,0,0],'Both engines':[.45,1,0],'Shore power':[.12,0,1]};
+for(let s in presets)$('scene').add(new Option(s,s))
+let hot=false,paused=matchMedia('(prefers-reduced-motion: reduce)').matches,open=[true,true,true],mobile;
+const watts=n=>Math.abs(n).toLocaleString('en-US')+' W',sign=n=>n>0?'+':n<0?'−':'';
+const icons=[
+'M0 -8V-11 M0 8V11 M-8 0H-11 M8 0H11 M6 6L8 8 M-6 6L-8 8 M6 -6L8 -8 M-6 -6L-8 -8 M5 0A5 5 0 1 0 -5 0A5 5 0 1 0 5 0',
+'M-9 0A9 9 0 1 0 9 0A9 9 0 1 0 -9 0 M-5 0Q-3 -6 0 0T5 0',
+'M-5 -10V-4 M5 -10V-4 M-8 -4H8V-2Q8 5 0 5Q-8 5 -8 -2Z M0 5V11',
+'M0 -10V10 M-9 -5L9 5 M-9 5L9 -5 M-3 -8L0 -5L3 -8 M-3 8L0 5L3 8',
+'M-10 -3Q0 -12 10 -3 M-6 1Q0 -5 6 1 M-3 5Q0 2 3 5 M0 8V9',
+'M2 -10L-7 2H0L-2 10L7 -2H0Z',
+'M-6 10Q-10 6 -6 1T-6 -9 M0 10Q-4 6 0 1T0 -9 M6 10Q2 6 6 1T6 -9',
+'M-8 0H-7 M-1 0H0 M6 0H7'];
+let pins=[],extra=false,variation=0,records=[],residual=0,measured=0,estimated=0,total=0,generation=0,rest=[];
+try{pins=JSON.parse(localStorage.flowPins||'[]')}catch{}
+const dialog=$('detail'),sumLoad=rows=>rows.reduce((a,r)=>a+r.w,0);
+function simulate(night,sail){
+let data=[['Fridge 100L',48,3],['Fridge 200L',72,3],['Starlink',night?0:64,4],['Inverter idle',night?0:28,5],['Heater',hot?1500:0,6],['Watermaker',night||sail?0:420,5],['Autopilot',sail?85:0,5],['Stereo',night?0:32,7],['Nav lights',night?14:0,5],['Instruments',sail?52:18,5],['Server',24,5],['Cameras',20,5]];
+let seed=variation+317,rand=()=>((seed=seed*16807%2147483647)/2147483647);
+for(let j=0;j<95;j++){
+let n=['Salon','Galley','Cabin','Cockpit','Bimini','USB','Vent','Pump','Locker','Outlet'][j%10]+' '+(1+Math.floor(j/10));
+data.push([n,rand()<(night?.1:.32)?1+Math.floor(rand()*(j%10===7?35:11)):0,5])}
+records=data.map(([name,w,icon],id)=>({name,w,icon,id}));
+measured=sumLoad(records);estimated=0;
+for(let i=0;i<3;i++){
+let on=night||i===0,w=on?cfg.estimate:0;
+records.push({name:'Deck '+(i+1),w,icon:5,id:107+i,estimate:true,on});estimated+=w}
+total=measured+(night?68:116)+(extra?900:0);
+residual=total-measured-estimated;
+let active=records.filter(r=>r.w).sort((a,b)=>b.w-a.w||a.id-b.id);
+let shown=active.filter(r=>pins.includes(r.id)),tail=active.filter(r=>!pins.includes(r.id));
+while(tail.length&&shown.length<cfg.limit){
+let next=tail[0].w;
+if((shown.length||cfg.mode==='threshold')&&({coverage:sumLoad(shown)>=.9*sumLoad(active),percent:shown.length>=Math.ceil(active.length/10),threshold:next<25,tail:next<=sumLoad(tail)-next,top:false})[cfg.mode])break;
+shown.push(tail.shift())}
+rest=tail;
+$('summary').innerHTML='<button id="circuits">Circuits · '+active.length+' / 110</button> &nbsp; Measured '+watts(measured)+(estimated?' · Estimated '+watts(estimated):'')+' · Unmonitored '+watts(residual);
+$('circuits').onclick=()=>browse(records,0,true);
+if(tail.length)shown.push({name:'Other · '+tail.length,w:sumLoad(tail),icon:7,id:110});
+shown.push({name:'Unmonitored',w:residual,icon:7,id:111});return shown
+}
+function panel(title,body){
+dialog.innerHTML='<button style="float:right" id="closePanel">Close</button><h2>'+title+'</h2>'+body;
+$('closePanel').onclick=()=>dialog.close();if(!dialog.open)dialog.showModal()
+}
+function browse(rows,start,all=false){
+let batch=all?rows:rows.slice(start,start+cfg.limit),more=rows.slice(start+batch.length);
+panel(all?'Circuits':'Other · '+watts(sumLoad(rows.slice(start))),all?'<p>Pin up to '+cfg.limit+' circuits. Pins appear when drawing power.</p><input id="find" type=search placeholder="Find a circuit">':'<p>House bank / Other · '+(start+1)+'–'+(start+batch.length)+' of '+rows.length+'</p>');
+dialog.insertAdjacentHTML('beforeend','<div id=list></div><p id=note></p>'+(start?'<button id=back>← Back</button>':'')+(more.length?'<button id=next>Other · '+more.length+' remaining · '+watts(sumLoad(more))+' →</button>':''));
+function show(q=''){
+$('list').innerHTML=batch.filter(r=>r.name.toLowerCase().includes(q)).map(r=>'<label><input type=checkbox aria-label="Pin '+r.name+'" value="'+r.id+'" '+(pins.includes(r.id)?'checked':'')+'><span>'+r.name+'</span><output>'+(r.estimate&&r.on&&!r.w?'On · unmetered':(r.estimate&&r.w?'~':'')+watts(r.w))+'</output></label>').join('')||'No matches';
+$('note').textContent='Pinned '+pins.length+' / '+cfg.limit+' · Check a circuit to pin it.'
+}
+show();if(all)$('find').oninput=e=>show(e.target.value.toLowerCase());
+$('list').onchange=e=>{
+let id=+e.target.value;
+if(e.target.checked&&pins.length>=cfg.limit){e.target.checked=false;$('note').textContent='Pin limit reached. Unpin a circuit first.';return}
+pins=pins.filter(i=>i!==id);if(e.target.checked)pins.push(id);
+try{localStorage.flowPins=JSON.stringify(pins)}catch{}
+$('note').textContent='Pinned '+pins.length+' / '+cfg.limit+'. Changes apply when you close this view.'};
+if(start)$('back').onclick=()=>browse(rows,start-cfg.limit);
+if(more.length)$('next').onclick=()=>browse(rows,start+cfg.limit)
+}
+dialog.onclose=()=>draw();
+function inspect(id){
+if(id===110)return drill(focusSide==='other'?'':'other');
+if(id===111)return panel('Unmonitored','<p>Generation '+watts(generation)+' minus signed bank power ('+sign(generation-total)+watts(generation-total)+') gives '+watts(total)+' of total demand.</p><p>'+watts(total)+' − '+watts(measured)+' measured − '+watts(estimated)+' estimated = <b>'+watts(residual)+'</b></p><p>This simulated remainder includes loads without individual meters. Real systems may also include losses and timing differences.</p>');
+browse(records,0,true);$('find').value=records[id].name;$('find').dispatchEvent(new Event('input'))
+}
+$('extra').onclick=()=>{extra=!extra;$('extra').setAttribute('aria-pressed',extra);draw()};
+$('randomize').onclick=()=>{variation++;draw()};
+setInterval(()=>{if(!focusSide&&cfg.auto&&!dialog.open&&!$('editor').open&&!paused){variation++;draw()}},15000);
+let arrayPower=[];
+let focusSide='',page=0,animateFan=false;
+function drill(side,step=0){
+ page=side===focusSide?Math.max(0,page+step):0;
+ focusSide=side;animateFan=true;draw();
+}
+function inspectSolar(){drill(focusSide==='solar'?'':'solar')}
+document.addEventListener('keydown',e=>{
+ if(!focusSide||dialog.open||$('editor').open||/INPUT|SELECT/.test(e.target.tagName))return;
+ if(e.key==='Escape')drill('');
+ if(e.key==='ArrowRight'||e.key==='ArrowLeft')drill(focusSide,e.key==='ArrowRight'?1:-1)
+});
+function draw(){
+mobile=$('chart').clientWidth<620;
+let m=mobile,W=m?420:900,X=W/2,Y=m?346:331,H=m?660:607;
+let [sun,a,c]=presets[$('scene').value],sail=$('scene').selectedIndex===3,night=!sun;
+let loads=simulate(night,sail);
+arrayPower=Array.from({length:cfg.solar},(_,i)=>Math.round(sun*([345,312,287,298][i]??(265+(i*73)%92))));
+const sum=v=>v.reduce((s,w)=>s+w,0);
+const activeCount=a?cfg.alt:c?cfg.charger:0;
+const target=a?560:720;
+const required=Math.max(0,total+target-sum(arrayPower));
+function regulated(n,enabled){
+if(!enabled)return Array(n).fill(0);
+return Array.from({length:n},(_,i)=>Math.floor(required/n)+(i<required%n?1:0))
+}
+let sources=[arrayPower,regulated(cfg.alt,a),regulated(cfg.charger,c)];
+$('simulationNote').textContent=!(a||c)?'':!activeCount?'No '+(a?'alternators':'chargers')+' configured. Only solar is available.':'Simulated '+(a?'alternators':'chargers')+' adjust to demand for a +'+target+' W charge target, assuming sufficient capacity. Excess solar can increase charging.';
+H=m?(cfg.limit>6?774:706):706;
+if((focusSide==='other'&&!rest.length)||(focusSide==='solar'&&(cfg.solar<=4||(!sun&&cfg.hide))))focusSide='';
+const prod=sum(sources.flat()),used=total,balance=prod-used,V=cfg.volts/12*(balance>0?13.42:12.98),tone=balance>0?'#39ed89':balance<0?'#ff936b':'#92abc4';
+$('boat').textContent=cfg.vessel+' · Energy Flow';
+generation=prod;$('gen').textContent=watts(prod);$('load').textContent=watts(used);$('net').textContent=sign(balance)+watts(balance);$('net').style.color=tone;
+let lines='',nodes='';
+function txt(y,t,size,color='#f6faff',weight=500){return '<text y="'+y+'" font-size="'+size+'" style="fill:'+color+'" font-weight="'+weight+'">'+t+'</text>'}
+function link(x,y,u,v,w,col,straight=false){
+let d=straight?'M'+x+' '+y+' L'+u+' '+v:mobile&&y===34?'M'+x+' 34 L'+u+' 67 V183':'M'+x+' '+y+' C'+x+' '+(y+v)/2+' '+u+' '+(y+v)/2+' '+u+' '+v;
+if(mobile&&x===298&&y===60&&u===X)d='M298 60 C214 119 242 205 210 346';lines+='<path d="'+d+'" fill="none" stroke="'+col+'" opacity="'+(w?.53:.23)+'" stroke-width="'+(1+Math.min(4,w/400))+'" '+(!w?'stroke-dasharray="4 6"':'')+'/>';
+if(w&&!paused)for(let i=0;i<3;i++){let dur=4.2-2.9*w/(300+w);lines+='<circle r="3" fill="'+col+'" style="filter:drop-shadow(0 0 4px '+col+')"><animateMotion dur="'+dur+'s" begin="-'+dur*i/3+'s" repeatCount="indefinite" path="'+d+'"/></circle>'}
+}
+function bubble(x,y,r,name,w,col,icon=-1,index=-1){
+let color=w?col:'#668096',small=icon<0;
+nodes+='<g class="node" transform="translate('+x+' '+y+')" '+(index>=0?'role="button" tabindex="0" aria-expanded="'+open[index]+'" aria-label="'+name+'" data-i="'+index+'"':'')+'><circle r="'+r+'" stroke="'+color+'" stroke-width="2" fill="#0c1827" style="filter:drop-shadow(0 0 '+(w?3+Math.min(13,w/70):0)+'px '+color+'99)"/><circle r="'+(r-2)+'" fill="'+color+'" opacity=".065"/>'+(small?'':'<path d="'+icons[icon]+'" transform="translate(0 -19) scale(.85)" stroke="'+color+'" stroke-width="2" stroke-linecap="round" fill="none"/>')+txt(small?-2:6,(name.includes('Deck ')?'~':'')+watts(w),small?Math.min(12,r*.46):m?(w>=10000?12:14):17,w?'white':'#91a4ba',700)+txt(small?Math.min(13,r*.48):22,name,small?Math.min(11,r*.45):m?11:13,'#c1d2e4')+(index<0?'':'<circle cx="'+r*.73+'" cy="-'+r*.7+'" r="10" fill="#193049" stroke="'+color+'"/><g transform="translate('+r*.73+' '+(-r*.7)+')">'+txt(5,index===0&&cfg.solar>4?(focusSide==='solar'?'−':'+'):open[index]?'−':'+',16)+'</g>')+'</g>'
+}
+let groups=sources.map((v,i)=>({v,i})).filter(({v})=>v.length&&(!cfg.hide||sum(v)));
+if(focusSide!=='solar'&&cfg.solar>4&&groups.some(g=>g.i===0)){
+$('summary').insertAdjacentHTML('beforeend',' &nbsp; <button id="seeSolar">View all '+cfg.solar+' PV</button>');
+$('seeSolar').onclick=inspectSolar
+}
+const solarX=m?121:186,solarY=m?122:157;
+function ring(values,start=0){
+ const n=values.length,orbit=m?94:122;
+ const radius=Math.min(m?26:32,orbit*Math.sin(Math.PI/Math.max(2,n))-3);
+ const direction=Math.atan2(Y-solarY,X-solarX);
+ const step=2*Math.PI/n;
+ const angles=values.map((_,j)=>direction+step*(j+.5)).sort((a,b)=>((a+Math.PI/2)%(2*Math.PI))-((b+Math.PI/2)%(2*Math.PI)));
+ values.forEach((power,j)=>{
+  let x=solarX+orbit*Math.cos(angles[j]),y=solarY+orbit*Math.sin(angles[j]);
+  link(x,y,solarX,solarY,power,'#ffcb58',true);
+  nodes+='<g class="petal pv" data-x="'+(solarX-x)+'" data-y="'+(solarY-y)+'">';
+  bubble(x,y,radius,'PV '+(start+j+1),power,'#ffcb58');
+  nodes+='</g>'
+ })
+}
+groups.forEach(({v,i},k)=>{
+let w=sum(v),col=['#ffcb58','#ff9459','#ba99ff'][i],x=i?(m?298:i===1?450:714):solarX,y=i?(m?i===1?60:181:168):solarY;
+link(x,y,X,Y,w,col,!i||m);
+if(!i&&open[i]&&v.length>1&&v.length<=4)ring(v);
+if(i&&open[i]&&v.length>1)v.forEach((p,j)=>{
+let u=m?386:x+(j-.5)*74,b=m?y+(j-.5)*59:42;
+link(u,b,x,y,p,col,true);bubble(u,b,m?26:33,i===1?['Port','Stbd'][j]:'Chg '+(j+1),p,col)
+});
+bubble(x,y,m?43:51,[v.length>4?'Solar × '+v.length:'Solar',v.length>1?'Alternators':'Alternator',v.length>1?'Chargers':'Charger'][i],w,col,i,v.length>1?i:-1)
+});
+let cols=m?4:loads.length>8?6:8;
+const others=loads.filter(l=>l.id!==110);loads.forEach(({name,w,icon,id,estimate},j)=>{
+if(id===110&&focusSide==='other')return;
+let row=Math.floor(j/cols),count=Math.min(cols,loads.length-row*cols);
+let x=X+(j%cols-(count-1)/2)*(m?103:Math.min(153,786/Math.max(1,count-1))),y=m?511+row*99:loads.length>8?519+row*121:529+25*(1-Math.abs(x-X)/390);
+
+let col=id===111?'#c29aff':id===110?'#56d9d2':icon===6?'#ff805f':'#69baff';
+const compact=focusSide==='other';
+if(compact){
+ const n=others.findIndex(l=>l.id===id),left=n<Math.ceil(others.length/2),k=left?n:others.length-1-n;
+ let edge=m?39:[55,140,232,56,232][k];
+ x=left?edge:W-edge;
+ y=m?268+73*k:[310,375,448,463,340][k]
+}
+link(X,Y,x,y,w,col);
+nodes+='<g role="button" tabindex="0" aria-label="'+name+'" data-load="'+id+'">';
+if(compact){
+ let label=name==='Unmonitored'?'Unmon.':name.replace('Fridge ','').replace('Inverter idle','Inverter');
+ bubble(x,y,m?34:41,label,w,col);
+}else bubble(x,y,m?46:51,(pins.includes(id)?'★ ':'')+name,w,col,icon);
+nodes+='</g>'
+});
+if(focusSide){
+ const pv=focusSide==='solar',dir=pv?-1:1,accent=pv?'#ffcb58':'#56d9d2';
+ const items=pv?arrayPower.map((w,k)=>({w,name:'PV '+(k+1),icon:0})):rest;
+ const capacity=pv?12:m?4:8,pages=Math.ceil(items.length/capacity);
+ page=Math.min(page,pages-1);
+ const start=page*capacity,part=items.slice(start,start+capacity),hub=Y+dir*(m?154:161);
+ const combined=sumLoad(items);
+ if(!pv)link(X,Y,X,hub,combined,accent);
+ const cx=pv?solarX:X,cy=pv?(m?183:168):hub;
+ if(!pv){
+ nodes+='<g data-load="110" role="button" tabindex="0" aria-label="Close Other">';
+ bubble(X,hub,m?47:51,'Other',combined,accent,7);
+ nodes+='</g>'
+ }
+ const nav=document.createElement('div');
+ nav.id='pager';
+ nav.innerHTML='<button data-action="prev" '+(page?'':'disabled')+'>‹ Prev</button><span>'+(pv?'Solar':'Other')+' · '+(start+1)+'–'+(start+part.length)+' of '+items.length+'</span><button data-action="next" '+(page+1<pages?'':'disabled')+'>Next ›</button><button data-action="exit">Close</button>';
+ nav.onclick=e=>{const a=e.target.dataset.action;if(a)drill(a==='exit'?'':focusSide,a==='next'?1:-1)};
+ if(!pv||pages>1)$('summary').prepend(nav);
+ if(pv)ring(part.map(p=>p.w),start);else part.forEach((item,k)=>{
+ const x=X+(k-(part.length-1)/2)*(m?103:109),y=pv?(m?58:53):Y+dir*((m?(cfg.limit>6?345:291):296)-Math.abs(x-X)*(m?.075:.072));
+ if(pv)link(x,y,cx,cy,item.w,accent);else link(X,hub,x,y,item.w,accent);
+ nodes+='<g class="petal" data-x="'+(cx-x)+'" data-y="'+(cy-y)+'" '+(pv?'':'role="button" tabindex="0" data-load="'+item.id+'" aria-label="'+item.name+'"')+'>';
+ bubble(x,y,m?45:48,item.name,item.w,accent,item.icon);
+ nodes+='</g>'
+ });
+
+}
+let r=m?84:99;
+nodes+='<g transform="translate('+X+' '+Y+')"><circle r="'+r+'" fill="#0a1622" stroke="#26394c" stroke-width="7" style="filter:drop-shadow(0 0 15px '+tone+'44)"/><circle r="'+r+'" fill="none" stroke="'+tone+'" stroke-width="6" stroke-linecap="round" pathLength="100" stroke-dasharray="92 8" transform="rotate(-90)"/>'+txt(-49,'HOUSE BANK',11,'#a8bdcf',700)+txt(-4,'92%',43,tone,700)+txt(20,balance>0?'Charging':balance<0?'Discharging':'Balanced',15,tone,650)+txt(43,V.toFixed(2)+' V · '+sign(balance)+(Math.abs(balance)/V).toFixed(1)+' A',13)+txt(63,sign(balance)+watts(balance),Math.abs(balance)>9999?12:14,tone,700)+'</g>';
+const positions=()=>Array.from($('chart').querySelectorAll('[data-load]:not(.petal)')).map(el=>{
+const n=el.querySelector('.node'),p=n.transform.baseVal.getItem(0).matrix;
+return [el.dataset.load,{el,x:p.e,y:p.f,r:+n.querySelector('circle').getAttribute('r')}]
+});
+const oldPos=new Map(positions());
+$('chart').setAttribute('viewBox','0 0 '+W+' '+H);$('chart').innerHTML=lines+nodes;
+if(animateFan&&!paused)for(const [id,q] of positions()){
+ const p=oldPos.get(id);if(!p||p.x===q.x&&p.y===q.y)continue;
+ q.el.style.transformOrigin=q.x+'px '+q.y+'px';
+ q.el.animate([{transform:'translate('+(p.x-q.x)+'px,'+(p.y-q.y)+'px) scale('+p.r/q.r+')'},{transform:'none'}],{duration:460,easing:'cubic-bezier(.22,.78,.24,1)'})
+}
+if(animateFan&&!paused)document.querySelectorAll(focusSide==='other'?'.petal:not(.pv)':'.petal.pv').forEach((el,i)=>{
+ el.style.transformBox='fill-box';el.style.transformOrigin='center';
+ el.animate([{transform:'translate('+el.dataset.x+'px,'+el.dataset.y+'px) scale(.2)',opacity:0},{transform:'translate(0,0) scale(1)',opacity:1}],{duration:410,delay:(focusSide==="other"?180:0)+i*24,easing:'cubic-bezier(.18,.88,.26,1.1)',fill:'backwards'})
+});
+animateFan=false;
+$('expand').textContent=open.some(Boolean)?'Collapse all':'Expand all';$('pause').textContent=paused?'Resume motion':'Pause motion';$('heater').setAttribute('aria-pressed',hot)
+}
+$('chart').onclick=e=>{let action=e.target.closest('[data-action]')?.dataset.action;if(action)return drill(action==='exit'?'':focusSide,action==='next'?1:-1);let l=e.target.closest('[data-load]');if(l)return inspect(+l.dataset.load);let g=e.target.closest('[data-i]');if(g){let i=g.dataset.i;if(i==='0'&&cfg.solar>4)return inspectSolar();open[i]=!open[i];animateFan=i==='0'&&open[i];draw();if(!e.detail)$('chart').querySelector('[data-i="'+i+'"]').focus()}};
+$('chart').onkeydown=e=>{if(['Enter',' '].includes(e.key)){e.preventDefault();e.target.dispatchEvent(new MouseEvent('click',{bubbles:true}))}};
+$('scene').onchange=()=>drill('');$('heater').onclick=()=>{hot=!hot;draw()};$('pause').onclick=()=>{paused=!paused;draw()};$('expand').onclick=()=>{const expand=!open.some(Boolean);open.fill(expand);drill(expand&&cfg.solar>4?'solar':'')};
+function populate(o){for(let key in o)$('form').elements[key][typeof defaults[key]==='boolean'?'checked':'value']=o[key]}
+$('settings').onclick=()=>{$('form').elements.limit.min=Math.max(2,pins.length);populate(cfg);$('editor').showModal()};$('reset').onclick=()=>populate(defaults);
+$('form').onsubmit=e=>{e.preventDefault();for(let key in defaults){let f=e.target.elements[key];cfg[key]=typeof defaults[key]==='boolean'?f.checked:typeof defaults[key]==='string'?f.value:+f.value}try{localStorage.energyFlow02=JSON.stringify(cfg)}catch{}$('editor').close();draw()};
+window.onresize=()=>{if(mobile!==($('chart').clientWidth<620))draw()};draw()
+</script></html>
