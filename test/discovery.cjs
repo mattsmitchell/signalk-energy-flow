@@ -33,3 +33,27 @@ tick(full)
 assert.equal(selected().length,4)
 assert.equal(scan({solar:{one:{power:leaf(0),current:leaf(0)}}}).devices.get('solar.one').path,'solar.one.power')
 console.log('discovery passed')
+
+const {acOutput}=require('../public/discovery.js')
+const sample=scan({
+  czone:{
+    monitoring:{Inverter_120V:{current:leaf(904),power:leaf(904),voltage:leaf(120.1)}},
+    Water_Heater_Port:{current:leaf(8,'CZone-AC.11')},
+    Inverter_Charger_Supply:{current:leaf(8,'CZone-AC.11')}
+  },
+  inverters:{0:{A:{current:leaf(904),realPower:leaf(904)},operatingState:leaf('ac passthru')}}
+})
+const meters=[...sample.devices.values()]
+const read=p=>sample.leaves.get(p)?.value
+const onBattery=acOutput(meters,read,'battery')
+assert.equal(onBattery.watts,904)
+assert.equal(onBattery.assigned,904)
+assert.equal(onBattery.outputs.length,1)
+assert.equal(onBattery.branches.length,1)
+assert.equal(onBattery.branches[0].value,8)
+assert.equal(acOutput(meters,read,'shore').assigned,0)
+assert.equal(acOutput(meters,read,'unknown').assigned,0)
+assert.equal(acOutput(meters,p=>p.startsWith('czone.monitoring')?null:read(p),'battery').assigned,904)
+assert.equal(acOutput(meters,()=>null,'battery').assigned,0)
+assert.equal(scan({inverters:{0:{A:{current:leaf(904)}}}}).devices.size,0)
+console.log('inverter accounting passed')

@@ -1,4 +1,4 @@
-# Energy Flow 0.9.0-beta.1
+# Energy Flow 0.9.0-beta.2
 
 Development preview. Read-only static Signal K web app. No dependencies, install scripts, cloud services or vessel credentials in the package.
 
@@ -34,3 +34,9 @@ The live view reads the vessel electrical subtree every five seconds. It selects
 Each parent path contributes one measurement. Watts take precedence over amps except for CZone alternator monitors. Amps use house voltage. Inspect names and exclude parallel feeds reporting the same physical device under different paths. An enabled switch or charger state alone supplies no wattage. AC branches never enter the DC balance automatically.
 
 Known input minus signed bank watts gives inferred demand. Unassigned is the difference after measured DC loads. Missing producers can understate demand. Missing consumers can inflate Unassigned. Negative differences are flagged as shortfalls. Compare against the shunt at anchor and during charging before treating the balance as complete.
+
+## Inverter output and AC branches
+
+Tap the orange bubble to see active AC branches in their native units. The CZone inverter supply feed is excluded from the branch fan. Output uses fresh CZone Inverter_<voltage>V power readings when available, otherwise native inverter realPower or power. Only one meter family is used at a time. For mixed installations verify coverage and use Devices to exclude aliases. The dashboard cannot infer individual branch wiring across multiple inverters.
+
+AC supply starts unverified on each page load. In this mode and in Shore power mode the orange reading is informational. Select Battery inverter only when the bank supplies all displayed AC output. This reclassifies the output watts from unassigned demand. The bank shunt already includes the draw. Losses remain unassigned. Change the selector when transferring to shore. Neither a switch nor an operating state establishes the supply automatically.

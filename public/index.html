@@ -5,13 +5,13 @@
 <header><svg style="width:34px;margin:0;background:none" viewBox="0 0 36 36"><path fill="#54dcdf" d="M18 1L3 23H18ZM21 7V23H32ZM2 26H34L28 32H8Z"/></svg><h1 id=boat></h1><small id=status>Connecting…</small><button onclick="setup()">Devices</button><button onclick="acView()">AC / Chargers</button><button onclick="location.href='demo.html'">Demo</button><button id=settings>Configure</button></header>
 <main><section><div><small>Known input</small><strong id=gen style="color:#ffd16c"></strong></div><div><small>House bank</small><strong id=net></strong></div><div><small>Inferred load</small><strong id=load style="color:#80beff"></strong></div></section>
 <svg id=chart aria-label="Animated power flow"></svg>
-<div id=summary></div><nav><div hidden><label for=scene>Scenario</label><select id=scene></select><button id=heater aria-pressed=false>Water heater</button><button id=extra aria-pressed=false>+ 900 W unseen</button><button id=randomize>Shuffle loads</button></div><button id=expand>Collapse all</button><button id=pause>Pause motion</button></nav><p id=simulationNote></p></main>
-<p>v0.9 · Tap Solar to toggle the controller ring. Tap Other to explore loads. Tap the same group again to return. Tap a circuit to pin it. Moving dots show power direction. Read-only · Refreshes every 5 seconds.</p>
+<div id=summary></div><nav><div hidden><label for=scene>Scenario</label><select id=scene></select><button id=heater aria-pressed=false>Water heater</button><button id=extra aria-pressed=false>+ 900 W unseen</button><button id=randomize>Shuffle loads</button></div><label for="supply">AC supply</label><select id="supply"><option value="unknown">Unverified</option><option value="battery">Battery inverter</option><option value="shore">Shore power</option></select><button id=expand>Collapse all</button><button id=pause>Pause motion</button></nav><p id=simulationNote></p></main>
+<p>v0.9 beta 2 · Tap the orange AC bubble for active branches. Tap Other to explore loads. Tap the same group again to return. Tap a circuit to pin it. Moving dots show power direction. Read-only · Refreshes every 5 seconds.</p>
 <dialog id=detail></dialog><dialog id=editor><form id=form><h2>Display settings</h2><label>Vessel<input name=vessel required maxlength=26></label><div hidden><label>Solar (0–128)<input type=number name=solar min=0 max=128 required></label><label>Alternators<input type=number name=alt min=0 max=2 required></label><label>Chargers<input type=number name=charger min=0 max=2 required></label><label>Bank voltage<select name=volts><option>12</option><option>24</option><option>48</option></select></label><label>Hide idle producers<input name=hide type=checkbox></label></div><label>Show consumers<select name=mode><option value=coverage>90% coverage</option><option value=top>Largest first</option><option value=percent>Top 10%</option><option value=threshold>At least 25 W</option><option value=tail>Exceeds smaller loads</option></select></label>
 <label>Individual bubbles<input name=limit type=number min=2 max=8 required></label>
 <div hidden><label>Automatic load changes<input type=checkbox name=auto></label>
 <details><summary>Optional estimates</summary><p>For boats with switch-only data. Enter one wattage per active deck light. The demo has three switch-only lights. Leave at zero to keep them in the unmonitored balance.</p><label>Watts per light<input name=estimate min=0 max=15 type=number required></label></details><p>Counts control the simulated equipment. Settings are saved locally when browser storage is available.</p></div><button>Apply</button> <button type=button onclick="editor.close()">Cancel</button> <button type=button id=reset>Defaults</button></form></dialog>
-<script src="discovery.js"></script><script>
+<script src="discovery.js?v=092"></script><script>
 const $=id=>document.getElementById(id),defaults={vessel:'Vessel',solar:4,alt:2,charger:2,volts:12,hide:false,limit:6,mode:"coverage",auto:false,estimate:0};
 let cfg={...defaults};try{Object.assign(cfg,JSON.parse(localStorage.ssLiveConfig))}catch{}
 const presets={'Full sun':[1,0,0],'Cloud cover':[.18,0,0],'At anchor · night':[0,0,0],'Under sail':[.62,0,0],'Both engines':[.45,1,0],'Shore power':[.12,0,1]};
@@ -33,7 +33,7 @@ const dialog=$('detail'),sumLoad=rows=>rows.reduce((a,r)=>a+r.w,0);
 // Only used to migrate numeric v0.8 pins to stable path keys.
 const legacyPins=["100L_Fridge", "200L_Fridge_Light", "200L_Fridge", "AIS", "Anchor_Light", "Anchor_Windlass_Remote", "B_G_Autopilot", "Bimini_Lights", "Chart_Table_12V_Receptacle", "Chartplotter_Port", "ChartPlotter_Stbd", "Compass_Lights", "Courtesy_Blue", "Courtesy_White", "Deck_Spot_Lights", "Electric_Panel_12V_Receptacle", "Ethernet_Switch_2", "Fuel_Xfer", "Galley_Lights", "Galley_Stove_Light", "Instruments", "Master_Cabin_Fan", "Master_Cabin_Lights", "Nav_Station_USB_Charger", "Navigation_Lights", "Navigation", "Nemeis", "Piano_Light", "Port_Aft_Cabin_12_V_Receptacle", "Port_Aft_Cabin_Fan", "Port_Aft_Cabin_Lights", "Port_Aft_Cabin_Reading_light", "Port_Camera", "Port_Diesel_Heater", "Port_E_R_Bilge_Pump", "Port_Engine_Room_Light", "Port_Fresh_Water_Pump", "Port_Fwd_Cabin_Lights", "Port_Fwd_Cabin_Reading_Lights", "Port_Gangway_Bilge_Pump", "Port_Gangway_Lights", "Port_Head", "Port_Macerator_Pump", "Port_Shower_Pump", "Port_Shower_Sailocker_Lights", "Propane_Solenoid", "Radar", "Salon_Cabin_Fans_12v_plugs", "Salon_Lights", "SignalK", "Sink_Red_Nighttime", "Starlink", "Stbd_Aft_Cabin_Reading_Light", "Stbd_Camera", "Stbd_Diesel_Heater", "Stbd_E_R_Bilge_Pump", "Stbd_Engine_Room_Lights", "Stbd_Fresh_Water_Pump", "Stbd_Gangway_Bilge_Pump", "Stbd_Gangway_Lights", "Stbd_Head", "Stbd_Helm_GPS_Receptacle", "Stbd_Macerator_Pump", "Stbd_Shower_lights", "Stbd_Shower_Pump", "Stbd_Station_12V_Receptacle", "Stbd_Utility_and_Shower_Lights", "Steaming_Light", "Stereo_Amplifier", "Stereo", "Strobe_Light", "Synology_Diskstation", "Tri_Color_Light", "Underwater_Lights", "USB_Flashlight_Charger", "VHF", "Victron_GX", "Washdown_Pump", "Water_Maker", "Watermaker_Z_ion", "Wireless_Extender", "Wireless_Router"];
 let tree={},live=null,online=false,rev=0,timer,scan=Discovery.scan({})
-const historyMap=new Map(), roles={solar:'Solar',alt:'Alternator',charger:'Charger',load:'DC load',ac:'AC only',review:'Review',ignore:'Excluded'}
+const historyMap=new Map(), roles={solar:'Solar',alt:'Alternator',charger:'Charger',load:'DC load',ac:'AC branch',inverter:'Inverter output',review:'Review',ignore:'Excluded'}
 let rules={},bank=[],paths=[],pinKeys=[]
 try {
  const saved=JSON.parse(localStorage.flow09||'null')
@@ -75,10 +75,10 @@ function setup(){
   row.innerHTML='<small>'+esc(key)+' · '+state+'</small><div><select aria-label="Role"></select><select aria-label="Measurement"></select></div>'
   const [role,input]=row.querySelectorAll('select')
   role.add(new Option('Auto · '+roles[d?.role||'review'],''))
-  for(const [k,label] of Object.entries(roles))role.add(new Option(label,k))
+  for(const [k,label] of Object.entries(roles))if(Discovery.isOutput(key)?['inverter','ignore'].includes(k):k!=='inverter')role.add(new Option(label,k))
   role.value=rule?.role||''
   for(const p of new Set([d?.path,rule?.path,key+'.power',key+'.current'])){
-   if(p&&(scan.leaves.has(p)||p===rule?.path||p===d?.path))input.add(new Option(p.endsWith('.power')?'Watts':'Amps',p))
+   if(p&&!(Discovery.isOutput(key)&&p.endsWith('.current'))&&(scan.leaves.has(p)||p===rule?.path||p===d?.path))input.add(new Option(p.endsWith('.current')?'Amps':'Watts',p))
   }
   input.value=rule?.path||d?.path||''
   input.onchange=()=>{if(!role.value)role.value=d?.role||'review'}
@@ -98,8 +98,9 @@ function setup(){
   saveDevices();dialog.close();poll()
  }
 }
+$('supply').onchange=()=>{if(live){live.ac=Discovery.acOutput(live.devices,read,$('supply').value);draw()}}
 function acView(){
- panel('AC and charging','<p>AC branches are informational and excluded from DC totals.</p>'+historyRows())
+ panel('AC and charging',(live?.ac.outputs||[]).map(d=>'<p>'+esc(d.path)+' · '+watts(d.w)+'</p>').join('')+'<p>AC branches are detail only. Choose Battery inverter only when the bank supplies all displayed AC output.</p>'+historyRows())
 }
 function historyRows(){
  const states=['chargers','inverters'].flatMap(type=>Object.keys(tree[type]||{}).map(id=>{
@@ -134,7 +135,8 @@ async function poll(){
  if(!paths.length)throw Error('Choose a house bank in Devices')
  if(soc==null||soc<0||soc>1||!v||v<1||v>100||a==null)throw Error('House bank unavailable · check Devices')
 
- const active=Discovery.active(historyMap,rules,paths)
+ const active=Discovery.active(historyMap,rules,paths).filter(d=>!Discovery.isOutput(d.root)||d.role==='inverter')
+ const ac=Discovery.acOutput(active,read,$('supply').value)
  const byRole=role=>active.filter(d=>d.role===role)
  const groups=['solar','alt','charger'].map(byRole),producers=groups.flat(),loads=byRole('load')
  function power(d){
@@ -147,7 +149,7 @@ async function poll(){
  const input=source.reduce((s,x)=>s+(x??0),0),net=v*a
  const statusOnly=Object.keys(tree.chargers||{}).filter(id=>!producers.some(d=>d.root==='chargers.'+id||d.root==='chargers.'+id+'.dc')).length
  const offline=[...historyMap.values()].filter(d=>d.offline&&['solar','alt','charger','load'].includes(rules[d.root]?.role||d.role)).length
- live={statusOnly,offline,soc:Math.round(soc*100),v,a,net,input,pv,alt,chg,source,dc,missing,unknown,loads,producers}
+ live={ac,devices:active,statusOnly,offline,soc:Math.round(soc*100),v,a,net,input,pv,alt,chg,source,dc,missing,unknown,loads,producers}
  cfg.solar=pv.length
  online=true;status('LIVE · '+new Date().toLocaleTimeString());$('chart').style.display='';
  draw();
@@ -185,15 +187,21 @@ function simulate(){
 records=live.loads.map((d,id)=>({id,key:d.root,path:d.path,unit:d.unit,amps:read(d.path)??'—',name:friendly(d.path),w:live.dc[id]??0,icon:d.root.endsWith('.Starlink')?4:5}))
 pins=records.filter(r=>pinKeys.includes(r.key)).map(r=>r.id)
 measured=sumLoad(records);estimated=0;total=live.input-live.net;
-residual=total-measured-estimated;
+residual=total-measured-live.ac.assigned;
 let active=records.filter(r=>r.w).sort((a,b)=>b.w-a.w||a.id-b.id);
 let shown=active.filter(r=>pins.includes(r.id)),tail=active.filter(r=>!pins.includes(r.id));
-while(tail.length&&shown.length<cfg.limit){
+if(live.ac.watts&&shown.length>=cfg.limit)tail.unshift(...shown.splice(cfg.limit-1))
+while(tail.length&&shown.length<cfg.limit-(live.ac.watts>0?1:0)){
 let next=tail[0].w;
 if((shown.length||cfg.mode==='threshold')&&({coverage:sumLoad(shown)>=.9*sumLoad(active),percent:shown.length>=Math.ceil(active.length/10),threshold:next<25,tail:next<=sumLoad(tail)-next,top:false})[cfg.mode])break;
 shown.push(tail.shift())}
 rest=tail;
 $('summary').innerHTML='<button id="circuits">Circuits · '+active.length+' / '+records.length+'</button> &nbsp; DC circuits '+watts(measured)+(estimated?' · Estimated '+watts(estimated):'')+(residual<0?' · Input shortfall '+watts(residual):' · Unassigned '+watts(residual));
+if(live.ac.watts>0){
+ const label=live.ac.outputs.length===1&&live.ac.outputs[0].root.startsWith('czone.')?friendly(live.ac.outputs[0].path):'AC output'
+ shown.unshift({id:-3,name:label,w:live.ac.watts,icon:6})
+ $('summary').append(' · AC '+watts(live.ac.watts)+' · '+$('supply').selectedOptions[0].text)
+}
 $('circuits').onclick=()=>browse(records,0,true);
 if(tail.length)shown.push({name:'Other · '+tail.length,w:sumLoad(tail),icon:7,id:-1});
 if(residual>0)shown.push({name:'Unassigned',w:residual,icon:7,id:-2});return shown
@@ -225,8 +233,10 @@ if(more.length)$('next').onclick=()=>browse(rows,start+cfg.limit)
 }
 dialog.onclose=()=>draw();
 function inspect(id){
+if(id===-4)return acView()
+if(id===-3)return live.ac.branches.length?drill(focusSide==='ac'?'':'ac'):acView()
 if(id===-1)return drill(focusSide==='other'?'':'other');
-if(id===-2)return panel('Unassigned','<p>Generation '+watts(generation)+' minus signed bank power ('+sign(generation-total)+watts(generation-total)+') gives '+watts(total)+' of total demand.</p><p>'+watts(total)+' − '+watts(measured)+' measured − '+watts(estimated)+' estimated = <b>'+watts(residual)+'</b></p><p>Only measured inputs are counted. The difference may include other loads, losses, voltage differences and timing offsets.</p>');
+if(id===-2)return panel('Unassigned','<p>Generation '+watts(generation)+' minus signed bank power ('+sign(generation-total)+watts(generation-total)+') gives '+watts(total)+' of total demand.</p><p>'+watts(total)+' − '+watts(measured)+' measured − '+watts(live.ac.assigned)+' inverter AC output = <b>'+watts(residual)+'</b></p><p>Only measured inputs are counted. The difference may include other loads, losses, voltage differences and timing offsets.</p>');
 browse(records,0,true);$('find').value=records[id].name;$('find').dispatchEvent(new Event('input'))
 }
 $('extra').onclick=()=>{extra=!extra;$('extra').setAttribute('aria-pressed',extra);draw()};
@@ -250,8 +260,9 @@ let m=mobile,W=m?420:900,X=W/2,Y=m?346:331,H=m?660:607;
 const sun=1,loads=simulate(),sum=v=>v.reduce((s,w)=>s+w,0);
 arrayPower=live.pv;
 let sources=[arrayPower,live.alt,live.chg];
-$('simulationNote').textContent='Tap a producer for its Signal K path. '+live.missing+' of '+live.source.length+' sources unavailable or unmapped. '+live.unknown+' of '+records.length+' DC loads unavailable. '+live.offline+' offline. '+(live.statusOnly?live.statusOnly+' charger states without matched output. ':'')+(live.missing||live.unknown||live.offline||live.statusOnly?'Balance provisional. ':'')+'AC circuits excluded. Amps use bank voltage.';
-H=m?(cfg.limit>6?774:706):706;
+$('simulationNote').textContent='Tap a producer for its Signal K path. '+live.missing+' of '+live.source.length+' sources unavailable or unmapped. '+live.unknown+' of '+records.length+' DC loads unavailable. '+live.offline+' offline. '+(live.statusOnly?live.statusOnly+' charger states without matched output. ':'')+(live.missing||live.unknown||live.offline||live.statusOnly?'Balance provisional. ':'')+'AC branches are detail only. Inverter losses remain unassigned.';
+H=m?(cfg.limit>6||loads.length>8?774:706):706;
+if(focusSide==='ac'&&(!live.ac.watts||!live.ac.branches.length))focusSide='';
 if((focusSide==='other'&&!rest.length)||(focusSide==='solar'&&(cfg.solar<=4||(!sun&&cfg.hide))))focusSide='';
 const prod=sum(sources.flat()),used=total,balance=live.net,V=live.v,tone=balance>0?'#39ed89':balance<0?'#ff936b':'#92abc4';
 $('boat').textContent=(cfg.vessel==='Vessel'?'':cfg.vessel+' · ')+'Energy Flow';
@@ -263,7 +274,7 @@ let d=straight?'M'+x+' '+y+' L'+u+' '+v:mobile&&y===34?'M'+x+' 34 L'+u+' 67 V183
 if(mobile&&x===298&&y===60&&u===X)d='M298 60 C214 119 242 205 210 346';lines+='<path d="'+d+'" fill="none" stroke="'+col+'" opacity="'+(w?.53:.23)+'" stroke-width="'+(1+Math.min(4,w/400))+'" '+(!w?'stroke-dasharray="4 6"':'')+'/>';
 if(w&&!paused)for(let i=0;i<3;i++){let dur=4.2-2.9*w/(300+w);lines+='<circle r="3" fill="'+col+'" style="filter:drop-shadow(0 0 4px '+col+')"><animateMotion dur="'+dur+'s" begin="-'+dur*i/3+'s" repeatCount="indefinite" path="'+d+'"/></circle>'}
 }
-function bubble(x,y,r,name,w,col,icon=-1,index=-1,src=-1){
+function bubble(x,y,r,name,w,col,icon=-1,index=-1,src=-1,display=''){
 const info=src>=0?sourceInfo(src):null;
 if(info)name=info.label;
 let size=r<30?9:r<43?11:m?11.5:13,rows;
@@ -280,7 +291,7 @@ if(info)nodes+='<g role="button" tabindex="0" data-src="'+src+'" aria-label="'+e
 else nodes+='<g><title>'+esc(name)+'</title>';
 
 let color=w>0?col:'#668096',small=icon<0;
-nodes+='<g class="node" transform="translate('+x+' '+y+')" '+(index>=0?'role="button" tabindex="0" aria-expanded="'+open[index]+'" aria-label="'+name+'" data-i="'+index+'"':'')+'><circle r="'+r+'" stroke="'+color+'" stroke-width="2" fill="#0c1827" style="filter:drop-shadow(0 0 '+(w?3+Math.min(13,w/70):0)+'px '+color+'99)"/><circle r="'+(r-2)+'" fill="'+color+'" opacity=".065"/>'+(compact?'':'<path d="'+icons[icon]+'" transform="translate(0 -19) scale(.85)" stroke="'+color+'" stroke-width="2" stroke-linecap="round" fill="none"/>')+txt(compact?base-step-2:6,w===null?'—':watts(w),small?Math.min(11,r*.41):m?12:15,w?'white':'#91a4ba',700)+label+(index<0?'':'<circle cx="'+r*.73+'" cy="-'+r*.7+'" r="10" fill="#193049" stroke="'+color+'"/><g transform="translate('+r*.73+' '+(-r*.7)+')">'+txt(5,index===0&&cfg.solar>4?(focusSide==='solar'?'−':'+'):open[index]?'−':'+',16)+'</g>')+'</g></g>'
+nodes+='<g class="node" transform="translate('+x+' '+y+')" '+(index>=0?'role="button" tabindex="0" aria-expanded="'+open[index]+'" aria-label="'+name+'" data-i="'+index+'"':'')+'><circle r="'+r+'" stroke="'+color+'" stroke-width="2" fill="#0c1827" style="filter:drop-shadow(0 0 '+(w?3+Math.min(13,w/70):0)+'px '+color+'99)"/><circle r="'+(r-2)+'" fill="'+color+'" opacity=".065"/>'+(compact?'':'<path d="'+icons[icon]+'" transform="translate(0 -19) scale(.85)" stroke="'+color+'" stroke-width="2" stroke-linecap="round" fill="none"/>')+txt(compact?base-step-2:6,display||(w===null?'—':watts(w)),small?Math.min(11,r*.41):m?12:15,w?'white':'#91a4ba',700)+label+(index<0?'':'<circle cx="'+r*.73+'" cy="-'+r*.7+'" r="10" fill="#193049" stroke="'+color+'"/><g transform="translate('+r*.73+' '+(-r*.7)+')">'+txt(5,index===0&&cfg.solar>4?(focusSide==='solar'?'−':'+'):open[index]?'−':'+',16)+'</g>')+'</g></g>'
 }
 const offsets=[0,sources[0].length,sources[0].length+sources[1].length];let groups=sources.map((v,i)=>({v,i})).filter(({v})=>v.length&&(!cfg.hide||sum(v)));
 if(focusSide!=='solar'&&cfg.solar>4&&groups.some(g=>g.i===0)){
@@ -306,27 +317,28 @@ groups.forEach(({v,i},k)=>{
 let w=sum(v),col=['#ffcb58','#ff9459','#ba99ff'][i],x=i?(m?298:i===1?450:714):solarX,y=i?(m?i===1?60:181:168):solarY;
 link(x,y,X,Y,w,col,!i||m);
 if(!i&&open[i]&&v.length>1&&v.length<=4)ring(v);
-if(i&&open[i]&&v.length>1&&v.length<=(i===1?2:3)&&!(m&&i===2&&focusSide==='other'))v.forEach((p,j)=>{
+if(i&&open[i]&&v.length>1&&v.length<=(i===1?2:3)&&!(m&&i===2&&['other','ac'].includes(focusSide)))v.forEach((p,j)=>{
 let u=m?386:x+(j-(v.length-1)/2)*74,b=m?(i===2?141+52*j:30+56*j):42;
 link(u,b,x,y,p,col,true);bubble(u,b,m?(i===2?23:26):33,'',live.source[offsets[i]+j]===null||live.source[offsets[i]+j]<0?null:p,col,-1,-1,offsets[i]+j)
 });
 let available=live.source.slice(offsets[i],offsets[i]+v.length).filter(z=>z!==null&&z>=0).length; if(v.length===1)bubble(x,y,m?43:51,"",available?w:null,col,i,-1,offsets[i]);else bubble(x,y,m?43:51,[v.length>4?'Solar × '+v.length:'Solar',v.length>1?'Alternators':'Alternator',available>0&&available<v.length?'Chg (partial)':'Chargers'][i],available?w:null,col,i,v.length>1?i:-1)
 });
 let cols=m?4:loads.length>8?6:8;
-const others=loads.filter(l=>l.id!==-1);loads.forEach(({name,w,icon,id,estimate},j)=>{
-if(id===-1&&focusSide==='other')return;
+const acFocus=focusSide==='ac',focusId=acFocus?-3:-1;
+const others=loads.filter(l=>l.id!==focusId);loads.forEach(({name,w,icon,id,estimate},j)=>{
+if(id===focusId&&(acFocus||focusSide==='other'))return;
 let row=Math.floor(j/cols),count=Math.min(cols,loads.length-row*cols);
 let x=X+(j%cols-(count-1)/2)*(m?103:Math.min(153,786/Math.max(1,count-1))),y=m?511+row*99:loads.length>8?519+row*121:529+25*(1-Math.abs(x-X)/390);
 
 let col=id===-2?'#c29aff':id===-1?'#56d9d2':icon===6?'#ff805f':'#69baff';
-const compact=focusSide==='other';
+const compact=acFocus||focusSide==='other';
 if(compact){
  const n=others.findIndex(l=>l.id===id),left=n<Math.ceil(others.length/2),k=left?n:others.length-1-n;
  let edge=m?39:[55,140,232,56,232][k];
  x=left?edge:W-edge;
  y=m?268+73*k:[310,375,448,463,340][k]
 }
-link(X,Y,x,y,w,col);
+if(id!==-3||live.ac.assigned)link(X,Y,x,y,w,col);
 nodes+='<g role="button" tabindex="0" aria-label="'+name+'" data-load="'+id+'">';
 if(compact){
  let label=name;
@@ -335,29 +347,29 @@ if(compact){
 nodes+='</g>'
 });
 if(focusSide){
- const pv=focusSide==='solar',dir=pv?-1:1,accent=pv?'#ffcb58':'#56d9d2';
- const items=pv?arrayPower.map((w,k)=>({w,name:'PV '+(k+1),icon:0})):rest;
+ const pv=focusSide==='solar',dir=pv?-1:1,accent=pv?'#ffcb58':acFocus?'#ff805f':'#56d9d2';
+ const items=acFocus?live.ac.branches.map(d=>({name:friendly(d.path),w:d.value,display:d.value+' '+d.unit,id:-4,icon:6})):pv?arrayPower.map((w,k)=>({w,name:'PV '+(k+1),icon:0})):rest;
  const capacity=pv?12:m?4:8,pages=Math.ceil(items.length/capacity);
  page=Math.min(page,pages-1);
  const start=page*capacity,part=items.slice(start,start+capacity),hub=Y+dir*(m?154:161);
- const combined=sumLoad(items);
- if(!pv)link(X,Y,X,hub,combined,accent);
+ const combined=acFocus?live.ac.watts:sumLoad(items);
+ if(!pv&&(!acFocus||live.ac.assigned))link(X,Y,X,hub,combined,accent);
  const cx=pv?solarX:X,cy=pv?(m?183:168):hub;
  if(!pv){
- nodes+='<g data-load="-1" role="button" tabindex="0" aria-label="Close Other">';
- bubble(X,hub,m?47:51,'Other',combined,accent,7);
+ nodes+='<g data-load="'+focusId+'" role="button" tabindex="0" aria-label="Close group">';
+ bubble(X,hub,m?47:51,acFocus?'AC output':'Other',combined,accent,acFocus?6:7);
  nodes+='</g>'
  }
  const nav=document.createElement('div');
  nav.id='pager';
- nav.innerHTML='<button data-action="prev" '+(page?'':'disabled')+'>‹ Prev</button><span>'+(pv?'Solar':'Other')+' · '+(start+1)+'–'+(start+part.length)+' of '+items.length+'</span><button data-action="next" '+(page+1<pages?'':'disabled')+'>Next ›</button><button data-action="exit">Close</button>';
+ nav.innerHTML='<button data-action="prev" '+(page?'':'disabled')+'>‹ Prev</button><span>'+(pv?'Solar':acFocus?'AC branches':'Other')+' · '+(start+1)+'–'+(start+part.length)+' of '+items.length+'</span><button data-action="next" '+(page+1<pages?'':'disabled')+'>Next ›</button><button data-action="exit">Close</button>';
  nav.onclick=e=>{const a=e.target.dataset.action;if(a)drill(a==='exit'?'':focusSide,a==='next'?1:-1)};
  if(!pv||pages>1)$('summary').prepend(nav);
  if(pv)ring(part.map(p=>p.w),start);else part.forEach((item,k)=>{
- const x=X+(k-(part.length-1)/2)*(m?103:109),y=pv?(m?58:53):Y+dir*((m?(cfg.limit>6?345:291):296)-Math.abs(x-X)*(m?.075:.072));
+ const x=X+(k-(part.length-1)/2)*(m?103:109),y=pv?(m?58:53):Y+dir*((m?(H>706?345:291):296)-Math.abs(x-X)*(m?.075:.072));
  if(pv)link(x,y,cx,cy,item.w,accent);else link(X,hub,x,y,item.w,accent);
  nodes+='<g class="petal" data-x="'+(cx-x)+'" data-y="'+(cy-y)+'" '+(pv?'':'role="button" tabindex="0" data-load="'+item.id+'" aria-label="'+item.name+'"')+'>';
- bubble(x,y,m?45:48,item.name,item.w,accent,item.icon);
+ bubble(x,y,m?45:48,item.name,item.w,accent,item.icon,-1,-1,item.display);
  nodes+='</g>'
  });
 
@@ -375,7 +387,7 @@ if(animateFan&&!paused)for(const [id,q] of positions()){
  q.el.style.transformOrigin=q.x+'px '+q.y+'px';
  q.el.animate([{transform:'translate('+(p.x-q.x)+'px,'+(p.y-q.y)+'px) scale('+p.r/q.r+')'},{transform:'none'}],{duration:460,easing:'cubic-bezier(.22,.78,.24,1)'})
 }
-if(animateFan&&!paused)document.querySelectorAll(focusSide==='other'?'.petal:not(.pv)':'.petal.pv').forEach((el,i)=>{
+if(animateFan&&!paused)document.querySelectorAll((acFocus||focusSide==='other')?'.petal:not(.pv)':'.petal.pv').forEach((el,i)=>{
  el.style.transformBox='fill-box';el.style.transformOrigin='center';
  el.animate([{transform:'translate('+el.dataset.x+'px,'+el.dataset.y+'px) scale(.2)',opacity:0},{transform:'translate(0,0) scale(1)',opacity:1}],{duration:410,delay:(focusSide==="other"?180:0)+i*24,easing:'cubic-bezier(.18,.88,.26,1.1)',fill:'backwards'})
 });

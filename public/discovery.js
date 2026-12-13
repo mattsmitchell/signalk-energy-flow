@@ -21,6 +21,12 @@ const Discovery = (() => {
         const base = root.slice(0,-9)
         if (leaves.has(base+'.voltage') && leaves.has(base+'.current')) banks.push(base)
       }
+      // PGN 127504 can repeat watts in the current field. Never use it as amps.
+      if (isOutput(root)) {
+        if (/\.(power|realPower)$/.test(path) && (!devices.has(root)||path.endsWith('.realPower')))
+          devices.set(root,{root,path,role:'inverter'})
+        continue
+      }
       if (!/\.(power|current)$/.test(path)) continue
       const src = node.$source || node.source?.label || ''
       let role = 'review'
@@ -67,6 +73,27 @@ const Discovery = (() => {
     }
     return result.sort((a,b)=>a.root.localeCompare(b.root, 'en', {numeric:true}))
   }
-  return {scan,reconcile,active}
+  function isOutput(root) {
+    return /^(czone\.monitoring\.Inverter_\d+V|inverters\.[^.]+(?:\.[ABC])?)$/i.test(root)
+  }
+
+  // Select one meter family. No inference from enable bits or an ambiguous
+  // passthrough state. Branch currents and aggregate watts are different units.
+  function acOutput(devices,read,supply) {
+    const meters=devices.filter(d=>isOutput(d.root) && d.role==='inverter' &&
+      /\.(realPower|power)$/.test(d.path)).map(d=>({...d,w:read(d.path)}))
+      .filter(d=>Number.isFinite(d.w)&&d.w>=0)
+    const named=meters.filter(d=>d.root.startsWith('czone.'))
+    const standard=meters.filter(d=>d.root.startsWith('inverters.'))
+    const chosen=named.length?named:standard.filter(d=>!/[.][ABC]$/.test(d.root)||
+      !standard.some(parent=>parent.root===d.root.slice(0,-2)))
+    const outputs=chosen.filter(d=>d.w>0)
+    const branches=devices.filter(d=>d.role==='ac' && !isOutput(d.root) &&
+      !/\.Inverter_Charger_Supply$/i.test(d.root)).map(d=>({...d,value:read(d.path)}))
+      .filter(d=>Number.isFinite(d.value)&&d.value>0)
+    const watts=outputs.reduce((sum,d)=>sum+d.w,0)
+    return {outputs,branches,watts,assigned:supply==='battery'?watts:0}
+  }
+  return {scan,reconcile,active,isOutput,acOutput}
 })()
 if (typeof module !== 'undefined') module.exports=Discovery
