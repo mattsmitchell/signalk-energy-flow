@@ -1,4 +1,4 @@
-# Energy Flow 0.9.0-beta.2
+# Energy Flow 0.9.0-beta.3
 
 Development preview. Read-only static Signal K web app. No dependencies, install scripts, cloud services or vessel credentials in the package.
 
@@ -37,6 +37,8 @@ Known input minus signed bank watts gives inferred demand. Unassigned is the dif
 
 ## Inverter output and AC branches
 
-Tap the orange bubble to see active AC branches in their native units. The CZone inverter supply feed is excluded from the branch fan. Output uses fresh CZone Inverter_<voltage>V power readings when available, otherwise native inverter realPower or power. Only one meter family is used at a time. For mixed installations verify coverage and use Devices to exclude aliases. The dashboard cannot infer individual branch wiring across multiple inverters.
+Sugar Shack maps inverter 0 to 120 V and inverter 1 to 230 V. Each has an independent orange bubble. Fresh standard phase A realPower is preferred. CZone monitoring power is a fallback per inverter. Fresh zero overrides a positive mirror. An output expires after 15 seconds without a new sample. Newer disabled or off signals also clear the old reading. Inverter current fields are ignored.
+
+Tap the 120 V bubble to inspect active CZone AC branches in their native units. All eight CZone measurements on this installation belong to the 120 V side. The inverter supply feed is excluded from the branch fan. Branches do not add to aggregate watts. Other installations should verify the instance mapping. These associations are not configurable yet.
 
 AC supply starts unverified on each page load. In this mode and in Shore power mode the orange reading is informational. Select Battery inverter only when the bank supplies all displayed AC output. This reclassifies the output watts from unassigned demand. The bank shunt already includes the draw. Losses remain unassigned. Change the selector when transferring to shore. Neither a switch nor an operating state establishes the supply automatically.

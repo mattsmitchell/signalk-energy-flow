@@ -77,19 +77,60 @@ const Discovery = (() => {
     return /^(czone\.monitoring\.Inverter_\d+V|inverters\.[^.]+(?:\.[ABC])?)$/i.test(root)
   }
 
-  // Select one meter family. No inference from enable bits or an ambiguous
-  // passthrough state. Branch currents and aggregate watts are different units.
-  function acOutput(devices,read,supply) {
-    const meters=devices.filter(d=>isOutput(d.root) && d.role==='inverter' &&
-      /\.(realPower|power)$/.test(d.path)).map(d=>({...d,w:read(d.path)}))
-      .filter(d=>Number.isFinite(d.w)&&d.w>=0)
-    const named=meters.filter(d=>d.root.startsWith('czone.'))
-    const standard=meters.filter(d=>d.root.startsWith('inverters.'))
-    const chosen=named.length?named:standard.filter(d=>!/[.][ABC]$/.test(d.root)||
-      !standard.some(parent=>parent.root===d.root.slice(0,-2)))
-    const outputs=chosen.filter(d=>d.w>0)
+  // A native output and its CZone mirror describe the same physical meter.
+  // These two associations are specific to the confirmed CZone installation.
+  const czoneOutputs = [
+    {instance:'0', volts:120, mirror:'czone.monitoring.Inverter_120V'},
+    {instance:'1', volts:230, mirror:'czone.monitoring.Inverter_230V'}
+  ]
+
+  function acOutput(devices,read,supply,leaves=new Map(),now=Date.now()) {
+    const meters=new Map()
+    for(const d of devices) {
+      if(!isOutput(d.root)||d.role!=='inverter'||!/[.](realPower|power)$/.test(d.path))continue
+      const w=read(d.path)
+      const sample=leaves.get(d.path)
+      if(sample && !(now-Date.parse(sample.timestamp)<15000))continue
+      if(Number.isFinite(w)&&w>=0)meters.set(d.root,{...d,w})
+    }
+    const outputs=[]
+    function take(root) {
+      const meter=meters.get(root)
+      meters.delete(root)
+      return meter
+    }
+    function add(meter,base,label,volts) {
+      if(!meter || meter.w<=0)return
+      // A newer shutdown can precede expiry of the last positive power sample.
+      const time=Date.parse(leaves.get(meter.path)?.timestamp)
+      for(const field of ['enabled','operatingState']) {
+        const state=leaves.get(base+'.'+field)
+        if(state && (state.value===false||state.value==='disabled') &&
+           Date.parse(state.timestamp)>=time)return
+      }
+      const off=volts&&leaves.get('czone.Inverter_Charger_'+volts+'V_INV.switch.state')
+      if(off?.value===false && Date.parse(off.timestamp)>=time)return
+      outputs.push({...meter,label,volts})
+    }
+    for(const {instance,volts,mirror} of czoneOutputs) {
+      const base='inverters.'+instance
+      const phase=take(base+'.A'), aggregate=take(base), fallback=take(mirror)
+      const multi=meters.has(base+'.B')||meters.has(base+'.C')
+      const meter=multi ? aggregate||phase : phase||aggregate||fallback
+      if(multi&&aggregate){take(base+'.B');take(base+'.C')}
+      const known=leaves.has('czone.Water_Heater_Port.current')||leaves.has(mirror+'.power')||fallback||
+        leaves.has('czone.Inverter_Charger_'+volts+'V_INV.switch.state')||
+        leaves.has('czone.monitoring.Inverter_120V.power')
+      add(meter,base,known?'Inverter '+volts+'V':'Inverter '+instance,known?volts:undefined)
+    }
+    const remaining=[...meters.values()]
+    for(const meter of remaining) {
+      const base=meter.root.replace(/[.][ABC]$/,'')
+      if(base!==meter.root && meters.has(base))continue
+      add(meter,base,meter.root.split('.').pop().replaceAll('_',' '))
+    }
     const branches=devices.filter(d=>d.role==='ac' && !isOutput(d.root) &&
-      !/\.Inverter_Charger_Supply$/i.test(d.root)).map(d=>({...d,value:read(d.path)}))
+      !/[.]Inverter_Charger_Supply$/i.test(d.root)).map(d=>({...d,value:read(d.path)}))
       .filter(d=>Number.isFinite(d.value)&&d.value>0)
     const watts=outputs.reduce((sum,d)=>sum+d.w,0)
     return {outputs,branches,watts,assigned:supply==='battery'?watts:0}

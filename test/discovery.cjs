@@ -57,3 +57,27 @@ assert.equal(acOutput(meters,p=>p.startsWith('czone.monitoring')?null:read(p),'b
 assert.equal(acOutput(meters,()=>null,'battery').assigned,0)
 assert.equal(scan({inverters:{0:{A:{current:leaf(904)}}}}).devices.size,0)
 console.log('inverter accounting passed')
+
+// Reproduce the 120 V heater and a second inverter with independent readings.
+function replay(standard,mirror,second,enabled=true,age=0) {
+  const power=val=>({...leaf(val),timestamp:new Date(now-age).toISOString()})
+  const capture=scan({
+    czone:{monitoring:{Inverter_120V:{power:power(mirror),current:leaf(904)}},
+      Water_Heater_Port:{current:leaf(8,'CZone-AC.11')}},
+    inverters:{0:{enabled:leaf(enabled),operatingState:leaf('ac passthru'),
+      A:{realPower:power(standard),current:leaf(904)}},1:{A:{realPower:power(second)}}}
+  })
+  const registry=new Map()
+  reconcile(registry,capture,now)
+  return acOutput(active(registry,{},[]),p=>capture.leaves.get(p)?.value,'battery',capture.leaves,now)
+}
+assert.equal(replay(904,0,0).assigned,904)
+assert.equal(replay(0,904,0).assigned,0)
+assert.equal(replay(904,904,0).outputs[0].path,'inverters.0.A.realPower')
+assert.deepEqual(replay(904,904,230).outputs.map(d=>d.volts),[120,230])
+assert.equal(replay(904,904,230).assigned,1134)
+assert.equal(replay(904,904,230,false,2000).assigned,230)
+assert.equal(replay(904,904,230,true,15000).assigned,0)
+assert.equal(replay(null,904,0).assigned,904)
+assert.equal(replay(null,null,0).assigned,0)
+console.log('dual inverter and shutdown tests passed')
