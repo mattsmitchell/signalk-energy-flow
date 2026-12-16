@@ -6,7 +6,7 @@
 <main><section><div><small>Known input</small><strong id=gen style="color:#ffd16c"></strong></div><div><small>House bank</small><strong id=net></strong></div><div><small>Inferred load</small><strong id=load style="color:#80beff"></strong></div></section>
 <svg id=chart aria-label="Animated power flow"></svg>
 <div id=summary></div><nav><div hidden><label for=scene>Scenario</label><select id=scene></select><button id=heater aria-pressed=false>Water heater</button><button id=extra aria-pressed=false>+ 900 W unseen</button><button id=randomize>Shuffle loads</button></div><label for="supply">AC supply</label><select id="supply"><option value="unknown">Unverified</option><option value="battery">Battery inverter</option><option value="shore">Shore power</option></select><button id=expand>Collapse all</button><button id=pause>Pause motion</button></nav><p id=simulationNote></p></main>
-<p>v0.9 beta 5 · Tap the 120 V inverter to collapse or expand its branches. Tap Other to explore loads. Tap the same group again to return. Tap a circuit to pin it. Moving dots show power direction. Read-only · Refreshes every 5 seconds.</p>
+<p>v0.9 beta 6 · Tap the 120 V inverter to collapse or expand its branches. Tap Other to explore loads. Tap the same group again to return. Tap a circuit to pin it. Moving dots show power direction. Read-only · Refreshes every 5 seconds.</p>
 <dialog id=detail></dialog><dialog id=editor><form id=form><h2>Display settings</h2><label>Vessel<input name=vessel required maxlength=26></label><div hidden><label>Solar (0–128)<input type=number name=solar min=0 max=128 required></label><label>Alternators<input type=number name=alt min=0 max=2 required></label><label>Chargers<input type=number name=charger min=0 max=2 required></label><label>Bank voltage<select name=volts><option>12</option><option>24</option><option>48</option></select></label><label>Hide idle producers<input name=hide type=checkbox></label></div><label>Show consumers<select name=mode><option value=coverage>90% coverage</option><option value=top>Largest first</option><option value=percent>Top 10%</option><option value=threshold>At least 25 W</option><option value=tail>Exceeds smaller loads</option></select></label>
 <label>Individual bubbles<input name=limit type=number min=2 max=8 required></label>
 <div hidden><label>Automatic load changes<input type=checkbox name=auto></label>
@@ -290,7 +290,8 @@ if(!focusSide&&hasBranches&&!acCollapsed){
 const prod=sum(sources.flat()),used=total,balance=live.net,V=live.v,tone=balance>0?'#39ed89':balance<0?'#ff936b':'#92abc4';
 $('boat').textContent=(cfg.vessel==='Vessel'?'':cfg.vessel+' · ')+'Energy Flow';
 generation=prod;$('gen').textContent=watts(prod);$('load').textContent=used<measured?'—':(live.missing||live.offline||live.statusOnly?'~':'')+watts(used);$('net').textContent=sign(balance)+watts(balance);$('net').style.color=tone;
-let lines='',nodes='';
+let lines='',nodes='',pendingRing;
+const occupied=[{x:X,y:Y,r:m?88:103}];
 function txt(y,t,size,color='#f6faff',weight=500){return '<text y="'+y+'" font-size="'+size+'" style="fill:'+color+'" font-weight="'+weight+'">'+t+'</text>'}
 function link(x,y,u,v,w,col,straight=false){
 let d=straight?'M'+x+' '+y+' L'+u+' '+v:mobile&&y===34?'M'+x+' 34 L'+u+' 67 V183':'M'+x+' '+y+' C'+x+' '+(y+v)/2+' '+u+' '+(y+v)/2+' '+u+' '+v;
@@ -298,6 +299,7 @@ if(mobile&&x===298&&y===60&&u===X)d='M298 60 C214 119 242 205 210 346';lines+='<
 if(w&&!paused)for(let i=0;i<3;i++){let dur=4.2-2.9*w/(300+w);lines+='<circle r="3" fill="'+col+'" style="filter:drop-shadow(0 0 4px '+col+')"><animateMotion dur="'+dur+'s" begin="-'+dur*i/3+'s" repeatCount="indefinite" path="'+d+'"/></circle>'}
 }
 function bubble(x,y,r,name,w,col,icon=-1,index=-1,src=-1,display=''){
+occupied.push({x,y,r});
 const info=src>=0?sourceInfo(src):null;
 if(info)name=info.label;
 let size=r<30?9:r<43?11:m?11.5:13,rows;
@@ -322,14 +324,42 @@ $('summary').insertAdjacentHTML('beforeend',' &nbsp; <button id="seeSolar">View 
 $('seeSolar').onclick=inspectSolar
 }
 const solarX=m?121:186,solarY=m?122:157;
+// Wait until compact loads and all source groups have their final positions.
 function ring(values,start=0){
+ pendingRing=()=>placeControllers(values,start)
+}
+function placeControllers(values,start){
  const n=values.length,orbit=m?94:122;
- const radius=Math.min(m?26:32,orbit*Math.sin(Math.PI/Math.max(2,n))-3);
+ let radius=Math.min(m?26:32,orbit*Math.sin(Math.PI/Math.max(2,n))-3);
  const direction=Math.atan2(Y-solarY,X-solarX);
  const step=2*Math.PI/n;
  const angles=values.map((_,j)=>direction+step*(j+.5)).sort((a,b)=>((a+Math.PI/2)%(2*Math.PI))-((b+Math.PI/2)%(2*Math.PI)));
+ // Try the normal positions first. Only move obstructed controllers,
+ // reserving the clear positions before searching in either direction.
+ function layout(r){
+  const points=[],blocked=[];
+  function fit(j,offset){
+   const angle=angles[j]+offset*Math.PI/180;
+   const x=solarX+orbit*Math.cos(angle),y=solarY+orbit*Math.sin(angle);
+   if(x<r+2||y<r+2||x>W-r-2||y>H-r-2)return false;
+   const overlaps=p=>Math.hypot(x-p.x,y-p.y)<r+p.r+6-1e-6;
+   if(occupied.some(overlaps)||points.some(overlaps))return false;
+   points[j]={x,y,r};
+   return true
+  }
+  angles.forEach((_,j)=>{if(!fit(j,0))blocked.push(j)});
+  for(const j of blocked){
+   let d=1;
+   while(d<=180&&!fit(j,d)&&!fit(j,-d))d++;
+   if(d>180)return null
+  }
+  return points
+ }
+ let positions=layout(radius);
+ while(!positions&&radius>17)positions=layout(--radius);
+ if(!positions)positions=angles.map(a=>({x:solarX+orbit*Math.cos(a),y:solarY+orbit*Math.sin(a)}));
  values.forEach((power,j)=>{
-  let x=solarX+orbit*Math.cos(angles[j]),y=solarY+orbit*Math.sin(angles[j]);
+  const {x,y}=positions[j];
   link(x,y,solarX,solarY,power,'#ffcb58',true);
   nodes+='<g class="petal pv" data-x="'+(solarX-x)+'" data-y="'+(solarY-y)+'">';
   bubble(x,y,radius,'',live.source[start+j]>=0&&live.source[start+j]!==null?power:null,'#ffcb58',-1,-1,start+j);
@@ -397,6 +427,7 @@ if(focusSide){
  });
 
 }
+pendingRing?.();
 let r=m?84:99;
 nodes+='<g transform="translate('+X+' '+Y+')"><circle r="'+r+'" fill="#0a1622" stroke="#26394c" stroke-width="7" style="filter:drop-shadow(0 0 15px '+tone+'44)"/><circle r="'+r+'" fill="none" stroke="'+tone+'" stroke-width="6" stroke-linecap="round" pathLength="100" stroke-dasharray="'+live.soc+' '+(100-live.soc)+'" transform="rotate(-90)"/>'+txt(-49,'HOUSE BANK',11,'#a8bdcf',700)+txt(-4,live.soc+'%',43,tone,700)+txt(20,balance>0?'Charging':balance<0?'Discharging':'Balanced',15,tone,650)+txt(43,V.toFixed(2)+' V · '+sign(balance)+(Math.abs(balance)/V).toFixed(1)+' A',13)+txt(63,sign(balance)+watts(balance),Math.abs(balance)>9999?12:14,tone,700)+'</g>';
 const positions=()=>Array.from($('chart').querySelectorAll('[data-load]:not(.petal)')).map(el=>{

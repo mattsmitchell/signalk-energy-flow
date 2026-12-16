@@ -1,4 +1,4 @@
-# Energy Flow 0.9.0-beta.5
+# Energy Flow 0.9.0-beta.6
 
 Development preview. Read-only static Signal K web app. No dependencies, install scripts, cloud services or vessel credentials in the package.
 
