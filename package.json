@@ -1,6 +1,6 @@
 {
   "name": "signalk-energy-flow",
-  "version": "0.9.0-beta.4",
+  "version": "0.9.0-beta.5",
   "description": "Read-only electrical flow display with Signal K device discovery",
   "keywords": [
     "signalk-webapp"

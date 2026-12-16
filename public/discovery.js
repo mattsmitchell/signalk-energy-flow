@@ -130,7 +130,7 @@ const Discovery = (() => {
       add(meter,base,meter.root.split('.').pop().replaceAll('_',' '))
     }
     const branches=devices.filter(d=>d.role==='ac' && !isOutput(d.root) &&
-      !/[.]Inverter_Charger_Supply$/i.test(d.root)).map(d=>({...d,value:read(d.path)}))
+      !/[.]Inverter_Charger_Supply$/i.test(d.root)).map(d=>({...d,unit:d.unit||(d.path.endsWith('.current')?'A':'W'),value:read(d.path)}))
       .filter(d=>Number.isFinite(d.value)&&d.value>0)
     const line=outputs.find(d=>d.volts===120)
     if(line){
@@ -145,13 +145,14 @@ const Discovery = (() => {
         b.w=b.unit==='A'?b.value*perAmp:b.value
         b.estimated=b.unit==='A'
       }
-      const heater=branches.find(b=>b.root==='czone.Water_Heater_Port'&&b.w>0)
-      if(heater && heater.w<=line.w){
-        line.heater=heater
+      // Keep unexplained output visible without spreading it across appliances.
+      const remainder=line.w-branches.reduce((sum,b)=>sum+b.w,0)
+      if(branches.length && remainder>=0.05){
+        branches.push({root:'other120',label:'Other 120V',w:remainder,estimated:true})
       }
     }
     const watts=outputs.reduce((sum,d)=>sum+d.w,0)
-    return {outputs,branches,watts,assigned:supply==='battery'?watts:0}
+    return {outputs,branches:line?branches:[],watts,assigned:supply==='battery'?watts:0}
   }
   return {scan,reconcile,active,isOutput,acOutput}
 })()
