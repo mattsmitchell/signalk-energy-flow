@@ -132,6 +132,24 @@ const Discovery = (() => {
     const branches=devices.filter(d=>d.role==='ac' && !isOutput(d.root) &&
       !/[.]Inverter_Charger_Supply$/i.test(d.root)).map(d=>({...d,value:read(d.path)}))
       .filter(d=>Number.isFinite(d.value)&&d.value>0)
+    const line=outputs.find(d=>d.volts===120)
+    if(line){
+      const voltage=[read('inverters.0.A.voltage'),read('czone.monitoring.Inverter_120V.voltage')]
+        .find(v=>v>=90&&v<=140) || 120
+      // Only allocate the existing AC output. Never add branch readings to it.
+      const direct=branches.filter(b=>b.unit==='W').reduce((n,b)=>n+b.value,0)
+      const amps=branches.filter(b=>b.unit==='A').reduce((n,b)=>n+b.value,0)
+      const remaining=Math.max(0,line.w-direct)
+      const perAmp=amps?Math.min(voltage,remaining/amps):0
+      for(const b of branches){
+        b.w=b.unit==='A'?b.value*perAmp:b.value
+        b.estimated=b.unit==='A'
+      }
+      const heater=branches.find(b=>b.root==='czone.Water_Heater_Port'&&b.w>0)
+      if(heater && heater.w<=line.w){
+        line.heater=heater
+      }
+    }
     const watts=outputs.reduce((sum,d)=>sum+d.w,0)
     return {outputs,branches,watts,assigned:supply==='battery'?watts:0}
   }

@@ -6,12 +6,12 @@
 <main><section><div><small>Known input</small><strong id=gen style="color:#ffd16c"></strong></div><div><small>House bank</small><strong id=net></strong></div><div><small>Inferred load</small><strong id=load style="color:#80beff"></strong></div></section>
 <svg id=chart aria-label="Animated power flow"></svg>
 <div id=summary></div><nav><div hidden><label for=scene>Scenario</label><select id=scene></select><button id=heater aria-pressed=false>Water heater</button><button id=extra aria-pressed=false>+ 900 W unseen</button><button id=randomize>Shuffle loads</button></div><label for="supply">AC supply</label><select id="supply"><option value="unknown">Unverified</option><option value="battery">Battery inverter</option><option value="shore">Shore power</option></select><button id=expand>Collapse all</button><button id=pause>Pause motion</button></nav><p id=simulationNote></p></main>
-<p>v0.9 beta 3 · Tap the orange AC bubble for active branches. Tap Other to explore loads. Tap the same group again to return. Tap a circuit to pin it. Moving dots show power direction. Read-only · Refreshes every 5 seconds.</p>
+<p>v0.9 beta 4 · Tap the orange load for its inverter and AC branches. Tap Other to explore loads. Tap the same group again to return. Tap a circuit to pin it. Moving dots show power direction. Read-only · Refreshes every 5 seconds.</p>
 <dialog id=detail></dialog><dialog id=editor><form id=form><h2>Display settings</h2><label>Vessel<input name=vessel required maxlength=26></label><div hidden><label>Solar (0–128)<input type=number name=solar min=0 max=128 required></label><label>Alternators<input type=number name=alt min=0 max=2 required></label><label>Chargers<input type=number name=charger min=0 max=2 required></label><label>Bank voltage<select name=volts><option>12</option><option>24</option><option>48</option></select></label><label>Hide idle producers<input name=hide type=checkbox></label></div><label>Show consumers<select name=mode><option value=coverage>90% coverage</option><option value=top>Largest first</option><option value=percent>Top 10%</option><option value=threshold>At least 25 W</option><option value=tail>Exceeds smaller loads</option></select></label>
 <label>Individual bubbles<input name=limit type=number min=2 max=8 required></label>
 <div hidden><label>Automatic load changes<input type=checkbox name=auto></label>
 <details><summary>Optional estimates</summary><p>For boats with switch-only data. Enter one wattage per active deck light. The demo has three switch-only lights. Leave at zero to keep them in the unmonitored balance.</p><label>Watts per light<input name=estimate min=0 max=15 type=number required></label></details><p>Counts control the simulated equipment. Settings are saved locally when browser storage is available.</p></div><button>Apply</button> <button type=button onclick="editor.close()">Cancel</button> <button type=button id=reset>Defaults</button></form></dialog>
-<script src="discovery.js?v=093"></script><script>
+<script src="discovery.js?v=094"></script><script>
 const $=id=>document.getElementById(id),defaults={vessel:'Vessel',solar:4,alt:2,charger:2,volts:12,hide:false,limit:6,mode:"coverage",auto:false,estimate:0};
 let cfg={...defaults};try{Object.assign(cfg,JSON.parse(localStorage.ssLiveConfig))}catch{}
 const presets={'Full sun':[1,0,0],'Cloud cover':[.18,0,0],'At anchor · night':[0,0,0],'Under sail':[.62,0,0],'Both engines':[.45,1,0],'Shore power':[.12,0,1]};
@@ -100,7 +100,7 @@ function setup(){
 }
 $('supply').onchange=()=>{if(live){live.ac=Discovery.acOutput(live.devices,read,$('supply').value,scan.leaves);draw()}}
 function acView(){
- panel('AC and charging',(live?.ac.outputs||[]).map(d=>'<p>'+esc(d.label)+' · '+esc(d.path)+' · '+watts(d.w)+'</p>').join('')+'<p>120 V branches are detail only. Choose Battery inverter only when the bank supplies all displayed AC output.</p>'+historyRows())
+ panel('AC and charging',(live?.ac.outputs||[]).map(d=>'<p>'+esc(d.label)+' · '+esc(d.path)+' · '+watts(d.w)+'</p>').join('')+'<p>Branch watts marked ~ are estimates from current, limited to the available 120 V output. Choose Battery inverter only when the bank supplies all displayed AC output.</p>'+historyRows())
 }
 function historyRows(){
  const states=['chargers','inverters'].flatMap(type=>Object.keys(tree[type]||{}).map(id=>{
@@ -193,8 +193,18 @@ let shown=active.filter(r=>pins.includes(r.id)),tail=active.filter(r=>!pins.incl
 const inverterBubbles=live.ac.outputs.map((d,i)=>({
  id:d.volts===120||(!d.volts&&live.ac.outputs.length===1)?-3:-10-i,name:d.label,w:d.w,icon:6
 }))
-if(inverterBubbles.length>2){
- const extra=inverterBubbles.splice(1)
+const line=live.ac.outputs.find(d=>d.heater)
+const parent=inverterBubbles.find(d=>d.id===-3)
+if(line && parent && focusSide!=='ac'){
+ const heater=line.heater
+ parent.name=friendly(heater.path)
+ parent.w=heater.w
+ parent.display=(heater.estimated?'~':'')+watts(heater.w)
+ const remaining=line.w-heater.w
+ if(remaining>=0.05)inverterBubbles.push({id:-5,name:'Other 120V',w:remaining,icon:6,display:'~'+watts(remaining)})
+}
+if(inverterBubbles.length>3){
+ const extra=inverterBubbles.splice(2)
  inverterBubbles.push({id:-11,name:'More AC',icon:6,w:sumLoad(extra)})
 }
 const slots=Math.max(0,cfg.limit-inverterBubbles.length)
@@ -241,7 +251,7 @@ if(more.length)$('next').onclick=()=>browse(rows,start+cfg.limit)
 dialog.onclose=()=>draw();
 function inspect(id){
 if(id===-4||id<=-10)return acView()
-if(id===-3)return live.ac.branches.length?drill(focusSide==='ac'?'':'ac'):acView()
+if(id===-3||id===-5)return live.ac.branches.length?drill(focusSide==='ac'?'':'ac'):acView()
 if(id===-1)return drill(focusSide==='other'?'':'other');
 if(id===-2)return panel('Unassigned','<p>Generation '+watts(generation)+' minus signed bank power ('+sign(generation-total)+watts(generation-total)+') gives '+watts(total)+' of total demand.</p><p>'+watts(total)+' − '+watts(measured)+' measured − '+watts(live.ac.assigned)+' inverter AC output = <b>'+watts(residual)+'</b></p><p>Only measured inputs are counted. The difference may include other loads, losses, voltage differences and timing offsets.</p>');
 browse(records,0,true);$('find').value=records[id].name;$('find').dispatchEvent(new Event('input'))
@@ -267,7 +277,7 @@ let m=mobile,W=m?420:900,X=W/2,Y=m?346:331,H=m?660:607;
 const sun=1,loads=simulate(),sum=v=>v.reduce((s,w)=>s+w,0);
 arrayPower=live.pv;
 let sources=[arrayPower,live.alt,live.chg];
-$('simulationNote').textContent='Tap a producer for its Signal K path. '+live.missing+' of '+live.source.length+' sources unavailable or unmapped. '+live.unknown+' of '+records.length+' DC loads unavailable. '+live.offline+' offline. '+(live.statusOnly?live.statusOnly+' charger states without matched output. ':'')+(live.missing||live.unknown||live.offline||live.statusOnly?'Balance provisional. ':'')+'120 V branches are detail only. Inverter losses remain unassigned.';
+$('simulationNote').textContent='Tap a producer for its Signal K path. '+live.missing+' of '+live.source.length+' sources unavailable or unmapped. '+live.unknown+' of '+records.length+' DC loads unavailable. '+live.offline+' offline. '+(live.statusOnly?live.statusOnly+' charger states without matched output. ':'')+(live.missing||live.unknown||live.offline||live.statusOnly?'Balance provisional. ':'')+'Branch watts marked ~ are estimates from current, limited to the available 120 V output. Inverter losses remain unassigned.';
 H=m?(cfg.limit>6||loads.length>8?774:706):706;
 const primaryAC=loads.find(item=>item.id===-3)
 if(focusSide==='ac'&&(!primaryAC||!live.ac.branches.length))focusSide='';
@@ -333,7 +343,7 @@ let available=live.source.slice(offsets[i],offsets[i]+v.length).filter(z=>z!==nu
 });
 let cols=m?4:loads.length>8?6:8;
 const acFocus=focusSide==='ac',focusId=acFocus?-3:-1;
-const others=loads.filter(l=>l.id!==focusId);loads.forEach(({name,w,icon,id,estimate},j)=>{
+const others=loads.filter(l=>l.id!==focusId);loads.forEach(({name,w,icon,id,estimate,display},j)=>{
 if(id===focusId&&(acFocus||focusSide==='other'))return;
 let row=Math.floor(j/cols),count=Math.min(cols,loads.length-row*cols);
 let x=X+(j%cols-(count-1)/2)*(m?103:Math.min(153,786/Math.max(1,count-1))),y=m?511+row*99:loads.length>8?519+row*121:529+25*(1-Math.abs(x-X)/390);
@@ -346,17 +356,17 @@ if(compact){
  x=left?edge:W-edge;
  y=m?268+73*k:[310,375,448,463,340][k]
 }
-if((id!==-3&&id>-10)||live.ac.assigned)link(X,Y,x,y,w,col);
+if(id>=-2||live.ac.assigned)link(X,Y,x,y,w,col);
 nodes+='<g role="button" tabindex="0" aria-label="'+name+'" data-load="'+id+'">';
 if(compact){
  let label=name;
- bubble(x,y,m?34:41,label,w,col);
-}else bubble(x,y,m?46:51,(pins.includes(id)?'★ ':'')+name,w,col,icon);
+ bubble(x,y,m?34:41,label,w,col,-1,-1,-1,display);
+}else bubble(x,y,m?46:51,(pins.includes(id)?'★ ':'')+name,w,col,icon,-1,-1,display);
 nodes+='</g>'
 });
 if(focusSide){
  const pv=focusSide==='solar',dir=pv?-1:1,accent=pv?'#ffcb58':acFocus?'#ff805f':'#56d9d2';
- const items=acFocus?live.ac.branches.map(d=>({name:friendly(d.path),w:d.value,display:d.value+' '+d.unit,id:-4,icon:6})):pv?arrayPower.map((w,k)=>({w,name:'PV '+(k+1),icon:0})):rest;
+ const items=acFocus?live.ac.branches.map(d=>({name:friendly(d.path),w:d.w??d.value,display:d.w===undefined?d.value+' '+d.unit:(d.estimated?'~':'')+watts(d.w),id:-4,icon:6})):pv?arrayPower.map((w,k)=>({w,name:'PV '+(k+1),icon:0})):rest;
  const capacity=pv?12:m?4:8,pages=Math.ceil(items.length/capacity);
  page=Math.min(page,pages-1);
  const start=page*capacity,part=items.slice(start,start+capacity),hub=Y+dir*(m?154:161);

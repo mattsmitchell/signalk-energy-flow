@@ -81,3 +81,13 @@ assert.equal(replay(904,904,230,true,15000).assigned,0)
 assert.equal(replay(null,904,0).assigned,904)
 assert.equal(replay(null,null,0).assigned,0)
 console.log('dual inverter and shutdown tests passed')
+
+const heaterTest=replay(904,904,230)
+assert.equal(heaterTest.outputs[0].heater.w,904)
+assert.equal(heaterTest.branches[0].estimated,true)
+assert.equal(heaterTest.assigned,1134)
+const mixed=acOutput([...meters,{role:'ac',unit:'A',root:'czone.Washer',path:'czone.Washer.current'}].map(d=>({...d,unit:'A'})),
+ p=>p==='czone.Washer.current'?2:read(p),'battery',sample.leaves,now)
+assert.equal(mixed.outputs[0].heater.w,723.2)
+assert.equal(mixed.assigned,904)
+assert.equal(mixed.branches.reduce((sum,d)=>sum+d.w,0),904)
