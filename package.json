@@ -1,6 +1,6 @@
 {
-  "name": "signalk-energy-flow",
-  "version": "0.9.0-beta.6",
+  "name": "signalk-energy-flow-preview",
+  "version": "0.10.0-beta.1",
   "description": "Read-only electrical flow display with Signal K device discovery",
   "keywords": [
     "signalk-webapp"
@@ -11,7 +11,7 @@
     "README.md"
   ],
   "signalk": {
-    "displayName": "Energy Flow"
+    "displayName": "Energy Flow Preview"
   },
   "repository": {
     "type": "git",
