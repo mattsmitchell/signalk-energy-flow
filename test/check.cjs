@@ -18,3 +18,25 @@ for (const page of ['index','demo']) {
   }
   console.log(page+' passed')
 }
+require('./discovery.cjs')
+
+assert.equal(pkg.name,'signalk-energy-flow')
+const html=fs.readFileSync('public/index.html','utf8')
+const ctx={cfg:{hold:15,reserve:5}}
+vm.runInNewContext(html.slice(html.indexOf('const seen=new Map()'),html.indexOf('function symbol(')),ctx)
+const a={key:'pump',w:20},b={key:'fridge',w:10}
+function layout(order,time,limit=2){
+  const shown=order.slice()
+  ctx.stabilize(shown,[a,b],limit,time)
+  return shown.map(d=>d.key)
+}
+assert.deepEqual(layout([a,b],0),['pump','fridge'])
+assert.deepEqual(layout([b,a],100),['pump','fridge'])
+a.w=0
+assert.deepEqual(layout([b],1000),['pump','fridge'])
+assert.deepEqual(layout([b],2000,1),['fridge'])
+assert.deepEqual(layout([b],16000),['fridge'])
+a.w=1
+assert.deepEqual(layout([b,a],20000),['pump','fridge'])
+assert.deepEqual(layout([b,a],400000),['fridge','pump'])
+console.log('DC hold, priority and position tests passed')

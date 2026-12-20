@@ -1,7 +1,7 @@
 {
   "name": "signalk-energy-flow",
-  "version": "0.8.0",
-  "description": "Read-only electrical flow display for Sugar Shack",
+  "version": "0.10.0-beta.1",
+  "description": "Read-only electrical flow display with Signal K device discovery",
   "keywords": [
     "signalk-webapp"
   ],
