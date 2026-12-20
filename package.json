@@ -1,5 +1,5 @@
 {
-  "name": "signalk-energy-flow-preview",
+  "name": "signalk-energy-flow",
   "version": "0.10.0-beta.1",
   "description": "Read-only electrical flow display with Signal K device discovery",
   "keywords": [
@@ -11,7 +11,7 @@
     "README.md"
   ],
   "signalk": {
-    "displayName": "Energy Flow Preview"
+    "displayName": "Energy Flow"
   },
   "repository": {
     "type": "git",

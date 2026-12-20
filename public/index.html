@@ -1,4 +1,4 @@
-<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Sugar Shack · Energy Flow Preview</title>
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Sugar Shack · Energy Flow</title>
 <style>
 *{box-sizing:border-box}body{margin:auto;max-width:1160px;background:#070e18;color:#f3f8ff;font:15px system-ui;padding:18px}header,nav,section{display:flex;align-items:center;gap:10px;flex-wrap:wrap}header{margin-bottom:16px}h1{font-size:21px;margin:0 auto 0 0}small,label{color:#9cb2c8}button,select,input{font:inherit;color:inherit;background:#112133;border:1px solid #294057;border-radius:9px;padding:9px;cursor:pointer}button:hover,select:hover{border-color:#6fdffd}button[aria-pressed=true]{background:#563326;border-color:coral}main,dialog{background:#0b1522;border:1px solid #233649;border-radius:18px;color:inherit}section{justify-content:space-around;padding:14px 0;border-bottom:1px solid #233649;text-align:center}strong{display:block;font-size:22px;font-variant-numeric:tabular-nums}svg{display:block;margin:auto;width:100%;max-height:79vh;background:radial-gradient(ellipse,#13243866,transparent 70%),radial-gradient(#26394b 0.65px,transparent 1px) center/22px 22px}nav{justify-content:center;border-top:1px solid #233649;padding:14px}p{text-align:center;color:#97adc4;font-size:13px}dialog{width:370px;max-width:95%}dialog::backdrop{background:#010811cb}dialog label{display:flex;justify-content:space-between;align-items:center;margin:10px 0}input{width:55%;color:white}input[type=checkbox]{width:auto}text{fill:white;text-anchor:middle;font-family:system-ui}g[role]{cursor:pointer;outline:none}g[role]:is(:hover,:focus-visible)>circle:first-of-type{stroke:white;stroke-width:3}g.node{animation:none}@keyframes appear{from{opacity:0}}@media(max-width:600px){body{padding:8px;font-size:13px}h1{font-size:17px}strong{font-size:17px}svg{max-height:none}nav{padding:9px;gap:6px}header{gap:6px}button,select{padding:7px}}
 #summary{font-size:13px;color:#aec6dc;padding:10px;text-align:center}#list{max-height:48vh;overflow:auto}#list label{margin:0;border-bottom:1px solid #294057;padding:9px 0}#list input{margin-right:10px}#detail{width:480px}#detail button{margin:4px}#detail p{text-align:left}#detail input[type=search]{width:100%}#detail h2{margin:6px}#detail b{color:#79dfdf}#detail span{margin-right:auto}#detail output{white-space:nowrap}#summary button{padding:5px 9px}#editor{width:420px}#editor select{max-width:56%}#array{display:grid;grid-template-columns:repeat(auto-fit,minmax(84px,1fr));gap:8px;max-height:55vh;overflow:auto;padding:4px}#array div{border:1px solid #564828;border-radius:9px;padding:9px;color:#aec6dc;font-size:12px}#array strong{font-size:15px;color:#ffcf66;margin:4px 0}#array meter{width:100%;accent-color:gold}#detail:has(#array){width:650px}#simulationNote{color:#a9bed4;margin:8px auto;max-width:760px} g[role]:is(:hover,:focus-visible)>rect{stroke:white}g.petal[role]:hover circle:first-of-type{stroke:white}#pager{display:flex;align-items:center;justify-content:center;gap:6px;margin-bottom:9px;color:white}#pager button:disabled{opacity:.35;cursor:default}#pager span{font-size:12px} #deviceList{max-height:45vh;overflow:auto;margin:10px 0}#deviceList>div{border-top:1px solid #284158;padding:8px 0;overflow-wrap:anywhere}#deviceList select{padding:5px;margin:4px}#bankChoice{max-width:65%}#filterDevice{width:100%}#editor summary{cursor:pointer;color:#63e2dd;padding:12px 0}#editor fieldset{min-width:0;border:1px solid #335068;border-radius:12px;margin-bottom:10px}#editor fieldset :is(input,select){width:60%}#editor{max-height:88vh;overflow:auto}#editor details{margin:10px 0;border-top:1px solid #294057}</style>
@@ -14,14 +14,6 @@
 <details id=sensors><summary>Secondary readings</summary><p>One per bubble. Pick an electrical path or enter a numeric self path. For Kelvin to °C add −273.15. For a fraction to % multiply by 100.</p><datalist id=pathsList></datalist><div id=readings></div><button type=button id=addReading>Add reading</button></details><button>Apply</button> <button type=button onclick="editor.close()">Cancel</button> <button type=button id=reset>Defaults</button></form></dialog>
 <script src="discovery.js?v=095"></script><script>
 const $=id=>document.getElementById(id),defaults={hold:15,reserve:5,minimum:0,motion:1,speed:1,spacing:65,peak:1200,rating:0,rating2:0,vessel:'Vessel',solar:4,alt:2,charger:2,volts:12,hide:false,limit:6,mode:"coverage",auto:false,estimate:0};
-try{
- if(!localStorage.previewSeed10){
-  for(const k of ['ssLiveConfig','flow09','ssLivePins','ssPaths07']){
-   if(localStorage[k]&&!localStorage['preview_'+k])localStorage['preview_'+k]=localStorage[k]
-  }
-  localStorage.previewSeed10='1'
- }
-}catch{}
 const seen=new Map(),slotsByKey=new Map()
 function stabilize(shown,records,limit,now=Date.now()){
  for(const r of records){
@@ -61,7 +53,7 @@ function symbol(name){
  return 5
 }
 let extras=[]
-try{extras=JSON.parse(localStorage.previewExtras10||'[]')}catch{}
+try{extras=JSON.parse(localStorage.flowExtras10||'[]')}catch{}
 const samples=new Map()
 function addReading(rule={}){
  const targets=new Map([['inv120','120 V inverter'],['inv230','230 V inverter'],['bank','House bank'],['solar','Solar group'],['alt','Alternator group'],['charger','Charger group'],['other','Other'],['balance','Unassigned'],['other120','Other 120V']])
@@ -101,7 +93,7 @@ function formatReading(rule){
  return Number.isFinite(value)?(value*rule.factor+Number(rule.offset)).toFixed(+rule.digits)+rule.unit:'—'
 }
 
-let cfg={...defaults};try{Object.assign(cfg,JSON.parse(localStorage.preview_ssLiveConfig))}catch{}
+let cfg={...defaults};try{Object.assign(cfg,JSON.parse(localStorage.ssLiveConfig))}catch{}
 const presets={'Full sun':[1,0,0],'Cloud cover':[.18,0,0],'At anchor · night':[0,0,0],'Under sail':[.62,0,0],'Both engines':[.45,1,0],'Shore power':[.12,0,1]};
 for(let s in presets)$('scene').add(new Option(s,s))
 let hot=false,paused=matchMedia('(prefers-reduced-motion: reduce)').matches,open=[true,true,true],mobile;
@@ -120,7 +112,7 @@ const icons=[
 'M-10 -4H-6L1 -10V10L-6 4H-10Z M5 -5Q10 0 5 5 M8 -8Q15 0 8 8',
 'M-10 -8H10V6H-10Z M0 6V10 M-5 10H5'];
 let pins=[],extra=false,variation=0,records=[],residual=0,measured=0,estimated=0,total=0,generation=0,rest=[];
-try{pins=JSON.parse(localStorage.preview_ssLivePins||'[]')}catch{}
+try{pins=JSON.parse(localStorage.ssLivePins||'[]')}catch{}
 const dialog=$('detail'),sumLoad=rows=>rows.reduce((a,r)=>a+r.w,0);
 // Only used to migrate numeric v0.8 pins to stable path keys.
 const legacyPins=["100L_Fridge", "200L_Fridge_Light", "200L_Fridge", "AIS", "Anchor_Light", "Anchor_Windlass_Remote", "B_G_Autopilot", "Bimini_Lights", "Chart_Table_12V_Receptacle", "Chartplotter_Port", "ChartPlotter_Stbd", "Compass_Lights", "Courtesy_Blue", "Courtesy_White", "Deck_Spot_Lights", "Electric_Panel_12V_Receptacle", "Ethernet_Switch_2", "Fuel_Xfer", "Galley_Lights", "Galley_Stove_Light", "Instruments", "Master_Cabin_Fan", "Master_Cabin_Lights", "Nav_Station_USB_Charger", "Navigation_Lights", "Navigation", "Nemeis", "Piano_Light", "Port_Aft_Cabin_12_V_Receptacle", "Port_Aft_Cabin_Fan", "Port_Aft_Cabin_Lights", "Port_Aft_Cabin_Reading_light", "Port_Camera", "Port_Diesel_Heater", "Port_E_R_Bilge_Pump", "Port_Engine_Room_Light", "Port_Fresh_Water_Pump", "Port_Fwd_Cabin_Lights", "Port_Fwd_Cabin_Reading_Lights", "Port_Gangway_Bilge_Pump", "Port_Gangway_Lights", "Port_Head", "Port_Macerator_Pump", "Port_Shower_Pump", "Port_Shower_Sailocker_Lights", "Propane_Solenoid", "Radar", "Salon_Cabin_Fans_12v_plugs", "Salon_Lights", "SignalK", "Sink_Red_Nighttime", "Starlink", "Stbd_Aft_Cabin_Reading_Light", "Stbd_Camera", "Stbd_Diesel_Heater", "Stbd_E_R_Bilge_Pump", "Stbd_Engine_Room_Lights", "Stbd_Fresh_Water_Pump", "Stbd_Gangway_Bilge_Pump", "Stbd_Gangway_Lights", "Stbd_Head", "Stbd_Helm_GPS_Receptacle", "Stbd_Macerator_Pump", "Stbd_Shower_lights", "Stbd_Shower_Pump", "Stbd_Station_12V_Receptacle", "Stbd_Utility_and_Shower_Lights", "Steaming_Light", "Stereo_Amplifier", "Stereo", "Strobe_Light", "Synology_Diskstation", "Tri_Color_Light", "Underwater_Lights", "USB_Flashlight_Charger", "VHF", "Victron_GX", "Washdown_Pump", "Water_Maker", "Watermaker_Z_ion", "Wireless_Extender", "Wireless_Router"];
@@ -128,10 +120,10 @@ let tree={},live=null,online=false,rev=0,timer,scan=Discovery.scan({})
 const historyMap=new Map(), roles={solar:'Solar',alt:'Alternator',charger:'Charger',load:'DC load',ac:'AC branch',inverter:'Inverter output',review:'Review',ignore:'Excluded'}
 let rules={},bank=[],paths=[],pinKeys=[]
 try {
- const saved=JSON.parse(localStorage.preview_flow09||'null')
+ const saved=JSON.parse(localStorage.flow09||'null')
  if(saved) ({rules,bank,pinKeys}=saved)
  else {
-  const old=JSON.parse(localStorage.preview_ssPaths07||'null')
+  const old=JSON.parse(localStorage.ssPaths07||'null')
   if(old){
    bank=old.paths.slice(0,3)
    old.paths.slice(3).forEach((path,i)=>{
@@ -142,7 +134,7 @@ try {
  }
 }catch{}
 function saveDevices(){
- try{localStorage.preview_flow09=JSON.stringify({rules,bank,pinKeys})}catch{alert('Changes apply for this session only.')}
+ try{localStorage.flow09=JSON.stringify({rules,bank,pinKeys})}catch{alert('Changes apply for this session only.')}
 }
 const esc=x=>String(x).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';')
 const leaf=p=>scan.leaves.get(p)
@@ -382,7 +374,7 @@ if(!focusSide&&hasBranches&&!acCollapsed){
  animateFan=true
 }
 const prod=sum(sources.flat()),used=total,balance=live.net,V=live.v,tone=balance>0?'#39ed89':balance<0?'#ff936b':'#92abc4';
-$('boat').textContent=(cfg.vessel==='Vessel'?'':cfg.vessel+' · ')+'Energy Flow Preview';
+$('boat').textContent=(cfg.vessel==='Vessel'?'':cfg.vessel+' · ')+'Energy Flow';
 generation=prod;$('gen').textContent=watts(prod);$('load').textContent=used<measured?'—':(live.missing||live.offline||live.statusOnly?'~':'')+watts(used);$('net').textContent=sign(balance)+watts(balance);$('net').style.color=tone;
 let lines='',nodes='',targetKey='',pendingRing;
 const occupied=[{x:X,y:Y,r:m?88:103}];
@@ -573,8 +565,8 @@ $('form').onsubmit=e=>{e.preventDefault();
  const next=Array.from($('readings').children,row=>Object.fromEntries(Array.from(row.elements).filter(el=>el.name).map(el=>[el.name,el.value])))
  if(new Set(next.map(r=>r.target)).size!==next.length)return alert('Select a different bubble for each reading.')
  extras=next
- try{localStorage.previewExtras10=JSON.stringify(extras)}catch{}
+ try{localStorage.flowExtras10=JSON.stringify(extras)}catch{}
  refreshExtras(rev)
- for(let key in defaults){let f=e.target.elements[key];cfg[key]=typeof defaults[key]==='boolean'?f.checked:typeof defaults[key]==='string'?f.value:+f.value}try{localStorage.preview_ssLiveConfig=JSON.stringify(cfg)}catch{}$('editor').close();draw()};
+ for(let key in defaults){let f=e.target.elements[key];cfg[key]=typeof defaults[key]==='boolean'?f.checked:typeof defaults[key]==='string'?f.value:+f.value}try{localStorage.ssLiveConfig=JSON.stringify(cfg)}catch{}$('editor').close();draw()};
 window.onresize=()=>{if(mobile!==($('chart').clientWidth<620))draw()};poll()
 </script></html>

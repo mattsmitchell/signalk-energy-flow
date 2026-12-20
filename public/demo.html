@@ -2,7 +2,7 @@
 <style>
 *{box-sizing:border-box}body{margin:auto;max-width:1160px;background:#070e18;color:#f3f8ff;font:15px system-ui;padding:18px}header,nav,section{display:flex;align-items:center;gap:10px;flex-wrap:wrap}header{margin-bottom:16px}h1{font-size:21px;margin:0 auto 0 0}small,label{color:#9cb2c8}button,select,input{font:inherit;color:inherit;background:#112133;border:1px solid #294057;border-radius:9px;padding:9px;cursor:pointer}button:hover,select:hover{border-color:#6fdffd}button[aria-pressed=true]{background:#563326;border-color:coral}main,dialog{background:#0b1522;border:1px solid #233649;border-radius:18px;color:inherit}section{justify-content:space-around;padding:14px 0;border-bottom:1px solid #233649;text-align:center}strong{display:block;font-size:22px;font-variant-numeric:tabular-nums}svg{display:block;margin:auto;width:100%;max-height:79vh;background:radial-gradient(ellipse,#13243866,transparent 70%),radial-gradient(#26394b 0.65px,transparent 1px) center/22px 22px}nav{justify-content:center;border-top:1px solid #233649;padding:14px}p{text-align:center;color:#97adc4;font-size:13px}dialog{width:370px;max-width:95%}dialog::backdrop{background:#010811cb}dialog label{display:flex;justify-content:space-between;align-items:center;margin:10px 0}input{width:55%;color:white}input[type=checkbox]{width:auto}text{fill:white;text-anchor:middle;font-family:system-ui}g[role]{cursor:pointer;outline:none}g[role]:is(:hover,:focus-visible)>circle:first-of-type{stroke:white;stroke-width:3}g.node{animation:none}@keyframes appear{from{opacity:0}}@media(max-width:600px){body{padding:8px;font-size:13px}h1{font-size:17px}strong{font-size:17px}svg{max-height:none}nav{padding:9px;gap:6px}header{gap:6px}button,select{padding:7px}}
 #summary{font-size:13px;color:#aec6dc;padding:10px;text-align:center}#list{max-height:48vh;overflow:auto}#list label{margin:0;border-bottom:1px solid #294057;padding:9px 0}#list input{margin-right:10px}#detail{width:480px}#detail button{margin:4px}#detail p{text-align:left}#detail input[type=search]{width:100%}#detail h2{margin:6px}#detail b{color:#79dfdf}#detail span{margin-right:auto}#detail output{white-space:nowrap}#summary button{padding:5px 9px}#editor{width:420px}#editor select{max-width:56%}#array{display:grid;grid-template-columns:repeat(auto-fit,minmax(84px,1fr));gap:8px;max-height:55vh;overflow:auto;padding:4px}#array div{border:1px solid #564828;border-radius:9px;padding:9px;color:#aec6dc;font-size:12px}#array strong{font-size:15px;color:#ffcf66;margin:4px 0}#array meter{width:100%;accent-color:gold}#detail:has(#array){width:650px}#simulationNote{color:#a9bed4;margin:8px auto;max-width:760px} g[role]:is(:hover,:focus-visible)>rect{stroke:white}g.petal[role]:hover circle:first-of-type{stroke:white}#pager{display:flex;align-items:center;justify-content:center;gap:6px;margin-bottom:9px;color:white}#pager button:disabled{opacity:.35;cursor:default}#pager span{font-size:12px} </style>
-<header><a style="color:#74e8db" href="./">Preview live</a><svg style="width:34px;margin:0;background:none" viewBox="0 0 36 36"><path fill="#54dcdf" d="M18 1L3 23H18ZM21 7V23H32ZM2 26H34L28 32H8Z"/></svg><h1 id=boat></h1><small>● SIMULATION</small><button id=settings>Configure</button></header>
+<header><a style="color:#74e8db" href="./">Live</a><svg style="width:34px;margin:0;background:none" viewBox="0 0 36 36"><path fill="#54dcdf" d="M18 1L3 23H18ZM21 7V23H32ZM2 26H34L28 32H8Z"/></svg><h1 id=boat></h1><small>● SIMULATION</small><button id=settings>Configure</button></header>
 <main><section><div><small>Generation</small><strong id=gen style="color:#ffd16c"></strong></div><div><small>House bank</small><strong id=net></strong></div><div><small>Consumption</small><strong id=load style="color:#80beff"></strong></div></section>
 <svg id=chart aria-label="Animated power flow"></svg>
 <div id=summary></div><nav><label for=scene>Scenario</label><select id=scene></select><button id=heater aria-pressed=false>Water heater</button><button id=extra aria-pressed=false>+ 900 W unseen</button><button id=randomize>Shuffle loads</button><button id=expand>Collapse all</button><button id=pause>Pause motion</button></nav><p id=simulationNote></p></main>
@@ -13,7 +13,7 @@
 <details><summary>Optional estimates</summary><p>For boats with switch-only data. Enter one wattage per active deck light. The demo has three switch-only lights. Leave at zero to keep them in the unmonitored balance.</p><label>Watts per light<input name=estimate min=0 max=15 type=number required></label></details><p>Counts control the simulated equipment. Settings are saved locally when browser storage is available.</p><button>Apply</button> <button type=button onclick="editor.close()">Cancel</button> <button type=button id=reset>Defaults</button></form></dialog>
 <script>
 const $=id=>document.getElementById(id),defaults={vessel:'Sugar Shack',solar:4,alt:2,charger:2,volts:12,hide:false,limit:6,mode:"coverage",auto:false,estimate:0};
-let cfg={...defaults};try{Object.assign(cfg,JSON.parse(localStorage.previewDemo10))}catch{}
+let cfg={...defaults};try{Object.assign(cfg,JSON.parse(localStorage.energyFlow02))}catch{}
 const presets={'Full sun':[1,0,0],'Cloud cover':[.18,0,0],'At anchor · night':[0,0,0],'Under sail':[.62,0,0],'Both engines':[.45,1,0],'Shore power':[.12,0,1]};
 for(let s in presets)$('scene').add(new Option(s,s))
 let hot=false,paused=matchMedia('(prefers-reduced-motion: reduce)').matches,open=[true,true,true],mobile;
@@ -28,7 +28,7 @@ const icons=[
 'M-6 10Q-10 6 -6 1T-6 -9 M0 10Q-4 6 0 1T0 -9 M6 10Q2 6 6 1T6 -9',
 'M-8 0H-7 M-1 0H0 M6 0H7'];
 let pins=[],extra=false,variation=0,records=[],residual=0,measured=0,estimated=0,total=0,generation=0,rest=[];
-try{pins=JSON.parse(localStorage.previewDemoPins10||'[]')}catch{}
+try{pins=JSON.parse(localStorage.flowPins||'[]')}catch{}
 const dialog=$('detail'),sumLoad=rows=>rows.reduce((a,r)=>a+r.w,0);
 function simulate(night,sail){
 let data=[['Fridge 100L',48,3],['Fridge 200L',72,3],['Starlink',night?0:64,4],['Inverter idle',night?0:28,5],['Heater',hot?1500:0,6],['Watermaker',night||sail?0:420,5],['Autopilot',sail?85:0,5],['Stereo',night?0:32,7],['Nav lights',night?14:0,5],['Instruments',sail?52:18,5],['Server',24,5],['Cameras',20,5]];
@@ -72,7 +72,7 @@ $('list').onchange=e=>{
 let id=+e.target.value;
 if(e.target.checked&&pins.length>=cfg.limit){e.target.checked=false;$('note').textContent='Pin limit reached. Unpin a circuit first.';return}
 pins=pins.filter(i=>i!==id);if(e.target.checked)pins.push(id);
-try{localStorage.previewDemoPins10=JSON.stringify(pins)}catch{}
+try{localStorage.flowPins=JSON.stringify(pins)}catch{}
 $('note').textContent='Pinned '+pins.length+' / '+cfg.limit+'. Changes apply when you close this view.'};
 if(start)$('back').onclick=()=>browse(rows,start-cfg.limit);
 if(more.length)$('next').onclick=()=>browse(rows,start+cfg.limit)
@@ -235,6 +235,6 @@ $('chart').onkeydown=e=>{if(['Enter',' '].includes(e.key)){e.preventDefault();e.
 $('scene').onchange=()=>drill('');$('heater').onclick=()=>{hot=!hot;draw()};$('pause').onclick=()=>{paused=!paused;draw()};$('expand').onclick=()=>{const expand=!open.some(Boolean);open.fill(expand);drill(expand&&cfg.solar>4?'solar':'')};
 function populate(o){for(let key in o)$('form').elements[key][typeof defaults[key]==='boolean'?'checked':'value']=o[key]}
 $('settings').onclick=()=>{$('form').elements.limit.min=Math.max(2,pins.length);populate(cfg);$('editor').showModal()};$('reset').onclick=()=>populate(defaults);
-$('form').onsubmit=e=>{e.preventDefault();for(let key in defaults){let f=e.target.elements[key];cfg[key]=typeof defaults[key]==='boolean'?f.checked:typeof defaults[key]==='string'?f.value:+f.value}try{localStorage.previewDemo10=JSON.stringify(cfg)}catch{}$('editor').close();draw()};
+$('form').onsubmit=e=>{e.preventDefault();for(let key in defaults){let f=e.target.elements[key];cfg[key]=typeof defaults[key]==='boolean'?f.checked:typeof defaults[key]==='string'?f.value:+f.value}try{localStorage.energyFlow02=JSON.stringify(cfg)}catch{}$('editor').close();draw()};
 window.onresize=()=>{if(mobile!==($('chart').clientWidth<620))draw()};draw()
 </script></html>

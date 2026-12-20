@@ -20,7 +20,7 @@ for (const page of ['index','demo']) {
 }
 require('./discovery.cjs')
 
-assert.equal(pkg.name,'signalk-energy-flow-preview')
+assert.equal(pkg.name,'signalk-energy-flow')
 const html=fs.readFileSync('public/index.html','utf8')
 const ctx={cfg:{hold:15,reserve:5}}
 vm.runInNewContext(html.slice(html.indexOf('const seen=new Map()'),html.indexOf('function symbol(')),ctx)
@@ -39,4 +39,4 @@ assert.deepEqual(layout([b],16000),['fridge'])
 a.w=1
 assert.deepEqual(layout([b,a],20000),['pump','fridge'])
 assert.deepEqual(layout([b,a],400000),['fridge','pump'])
-console.log('Preview hold, priority and position tests passed')
+console.log('DC hold, priority and position tests passed')

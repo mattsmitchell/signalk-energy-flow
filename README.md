@@ -1,4 +1,4 @@
-# Energy Flow Preview 0.10.0-beta.1
+# Energy Flow 0.10.0-beta.1
 
 Development preview. Read-only static Signal K web app. No dependencies, install scripts, cloud services or vessel credentials in the package.
 
@@ -10,13 +10,13 @@ For a server with an existing development copy, run these commands from the repo
 
 ```sh
 SK_DIR="${SK_DIR:-$HOME/.signalk}"
-target="$SK_DIR/node_modules/signalk-energy-flow-preview"
+target="$SK_DIR/node_modules/signalk-energy-flow"
 mkdir -p "$target/public" &&
 cp package.json "$target/" &&
 cp public/index.html public/demo.html public/discovery.js "$target/public/"
 ```
 
-Restart Signal K at a convenient time for initial discovery. Open /signalk-energy-flow-preview/ after signing in. For static updates, refresh the browser. Package management may prune this manually copied directory. Keep your checkout outside node_modules.
+Restart Signal K at a convenient time for initial discovery. Open /signalk-energy-flow/ after signing in. For static updates, refresh the browser. Package management may prune this manually copied directory. Keep your checkout outside node_modules.
 
 Run `node test/check.cjs` for offline smoke checks. No package installation is needed. The automated checks do not publish releases.
 
@@ -43,9 +43,9 @@ Active 120 V branches fan out automatically under the inverter. Tap the inverter
 
 AC supply starts unverified on each page load. In this mode and in Shore power mode the orange reading is informational. Select Battery inverter only when the bank supplies all displayed AC output. This reclassifies the output watts from unassigned demand. The bank shunt already includes the draw. Losses remain unassigned. Change the selector when transferring to shore. Neither a switch nor an operating state establishes the supply automatically.
 
-## Visual preview
+## Display settings
 
-Install alongside the original using the preview directory above. The first visit in the same browser and origin copies existing live mappings, pins and display preferences once. Subsequent settings are independent. The AC supply selector still resets on reload. Demo uses separate storage and the older simulation.
+The dashboard uses the existing Energy Flow settings. Settings from the separately installed preview remain independent. The AC supply selector still resets on reload. Demo uses separate storage and the older simulation.
 
 Configure → Layout and motion sets DC hold and ordering, animation thresholds, speed, spacing and ratings. DC loads under the visibility threshold stay in Other. Returning loads have priority for their previous slot when possible. The layout can still compact as the number of devices changes. Ratings affect graphics only. The initial solar scale is 1200 W and inverter warning colours are disabled until you set ratings.
 
